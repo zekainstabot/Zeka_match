@@ -164,18 +164,19 @@ func _resolve_special_swap(first: int, second: int, first_type: int, second_type
 		clear_lookup[rainbow_cell] = true
 	elif SPECIAL_PROPELLER in [first_type, second_type]:
 		var propeller_cell := second if first_type == SPECIAL_PROPELLER else first
-		var center := other_cell
+		var partner_cell := first if first_type == SPECIAL_PROPELLER else second
+		var partner_type := second_type if first_type == SPECIAL_PROPELLER else first_type
 		clear_lookup[propeller_cell] = true
-		clear_lookup[center] = true
-		clear_lookup[_random_target_cell(center)] = true
-		clear_lookup[_random_target_cell(center)] = true
-		if other_type == SPECIAL_ROCKET_H or other_type == SPECIAL_ROCKET_V:
+		clear_lookup[partner_cell] = true
+		clear_lookup[_random_target_cell(partner_cell)] = true
+		clear_lookup[_random_target_cell(partner_cell)] = true
+		if partner_type == SPECIAL_ROCKET_H or partner_type == SPECIAL_ROCKET_V:
 			for index in range(cells.size()):
-				if (other_type == SPECIAL_ROCKET_H and int(index / WIDTH) == int(center / WIDTH)) or (other_type == SPECIAL_ROCKET_V and index % WIDTH == center % WIDTH):
+				if (partner_type == SPECIAL_ROCKET_H and int(index / WIDTH) == int(partner_cell / WIDTH)) or (partner_type == SPECIAL_ROCKET_V and index % WIDTH == partner_cell % WIDTH):
 					clear_lookup[index] = true
-		elif other_type == SPECIAL_BOMB:
-			for row in range(maxi(0, int(center / WIDTH) - 1), mini(HEIGHT, int(center / WIDTH) + 2)):
-				for col in range(maxi(0, center % WIDTH - 1), mini(WIDTH, center % WIDTH + 2)):
+		elif partner_type == SPECIAL_BOMB:
+			for row in range(maxi(0, int(partner_cell / WIDTH) - 1), mini(HEIGHT, int(partner_cell / WIDTH) + 2)):
+				for col in range(maxi(0, partner_cell % WIDTH - 1), mini(WIDTH, partner_cell % WIDTH + 2)):
 					clear_lookup[row * WIDTH + col] = true
 	elif first_type == SPECIAL_RAINBOW and second_type == SPECIAL_RAINBOW:
 		for index in range(cells.size()):
