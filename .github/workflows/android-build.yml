@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   android:
-    name: Build Android APK
+    name: Build Android APK and optional Play AAB
     runs-on: ubuntu-latest
     container:
       image: barichello/godot-ci:4.7.2
@@ -43,5 +43,40 @@ jobs:
         with:
           name: ZekaMatch-debug-apk
           path: build/ZekaMatch-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Prepare private release signing key (optional)
+        id: release_signing
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_USER: ${{ secrets.ANDROID_RELEASE_KEYSTORE_USER }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ] || [ -z "$RELEASE_KEYSTORE_USER" ] || [ -z "$RELEASE_KEYSTORE_PASSWORD" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Release AAB skipped: protected signing secrets are not configured."
+            exit 0
+          fi
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/zekamatch-release.keystore"
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/zekamatch-release.keystore" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$RELEASE_KEYSTORE_USER" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$RELEASE_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      - name: Export signed Google Play AAB
+        if: steps.release_signing.outputs.configured == 'true'
+        shell: bash
+        run: |
+          godot --headless --path . --export-release "Google Play AAB" build/ZekaMatch-release.aab
+          test -s build/ZekaMatch-release.aab
+
+      - name: Upload signed Google Play AAB
+        if: steps.release_signing.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZekaMatch-release-aab
+          path: build/ZekaMatch-release.aab
           if-no-files-found: error
           retention-days: 14
