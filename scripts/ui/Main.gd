@@ -5,7 +5,7 @@ const BoardView = preload("res://scripts/ui/BoardView.gd")
 var score_label: Label
 var moves_label: Label
 var status_label: Label
-var board: Control
+var board: ZekaBoardView
 var layout: VBoxContainer
 
 
