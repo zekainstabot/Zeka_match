@@ -4,6 +4,7 @@ const BoardView = preload("res://scripts/ui/BoardView.gd")
 
 var score_label: Label
 var moves_label: Label
+var best_label: Label
 var status_label: Label
 var board: ZekaBoardView
 var layout: VBoxContainer
@@ -21,38 +22,55 @@ func _build_screen() -> void:
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 22)
-	margin.add_theme_constant_override("margin_right", 22)
-	margin.add_theme_constant_override("margin_top", 28)
-	margin.add_theme_constant_override("margin_bottom", 24)
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_bottom", 18)
 	add_child(margin)
 
 	layout = VBoxContainer.new()
-	layout.add_theme_constant_override("separation", 14)
+	layout.add_theme_constant_override("separation", 10)
 	margin.add_child(layout)
 
 	var title := Label.new()
 	title.text = "ZEKA MATCH"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 40)
+	title.add_theme_font_size_override("font_size", 34)
 	title.add_theme_color_override("font_color", Color("#b7aaff"))
 	layout.add_child(title)
 
 	var subtitle := Label.new()
 	subtitle.text = "ترکیب کن، امتیاز بگیر!"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 18)
+	subtitle.add_theme_font_size_override("font_size", 16)
 	subtitle.add_theme_color_override("font_color", Color("#c4cbe5"))
 	layout.add_child(subtitle)
 
 	var stats := HBoxContainer.new()
-	stats.add_theme_constant_override("separation", 12)
+	stats.add_theme_constant_override("separation", 8)
 	layout.add_child(stats)
-
 	score_label = _make_stat("امتیاز", "۰")
-	moves_label = _make_stat("حرکت باقی‌مانده", "۳۰")
+	moves_label = _make_stat("حرکت", "۳۰")
+	best_label = _make_stat("رکورد", "۰")
 	stats.add_child(score_label)
 	stats.add_child(moves_label)
+	stats.add_child(best_label)
+
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 8)
+	layout.add_child(actions)
+	var hint_button := Button.new()
+	hint_button.text = "راهنمای حرکت"
+	hint_button.custom_minimum_size = Vector2(0, 46)
+	hint_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint_button.pressed.connect(_on_hint_pressed)
+	actions.add_child(hint_button)
+	var shuffle_button := Button.new()
+	shuffle_button.text = "چیدمان دوباره"
+	shuffle_button.custom_minimum_size = Vector2(0, 46)
+	shuffle_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shuffle_button.pressed.connect(_on_shuffle_pressed)
+	actions.add_child(shuffle_button)
 
 	board = BoardView.new()
 	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -65,14 +83,14 @@ func _build_screen() -> void:
 	status_label.text = "سه شکل یکسان یا بیشتر را ردیف کن."
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status_label.add_theme_font_size_override("font_size", 16)
+	status_label.add_theme_font_size_override("font_size", 14)
 	status_label.add_theme_color_override("font_color", Color("#d0caff"))
 	layout.add_child(status_label)
 
 	var restart_button := Button.new()
 	restart_button.text = "شروع دوباره"
-	restart_button.custom_minimum_size = Vector2(0, 58)
-	restart_button.add_theme_font_size_override("font_size", 19)
+	restart_button.custom_minimum_size = Vector2(0, 48)
+	restart_button.add_theme_font_size_override("font_size", 18)
 	restart_button.pressed.connect(_restart_game)
 	layout.add_child(restart_button)
 
@@ -82,19 +100,28 @@ func _make_stat(caption: String, initial_value: String) -> Label:
 	label.text = caption + "\n" + initial_value
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.custom_minimum_size = Vector2(0, 68)
-	label.add_theme_font_size_override("font_size", 19)
+	label.custom_minimum_size = Vector2(0, 58)
+	label.add_theme_font_size_override("font_size", 16)
 	label.add_theme_color_override("font_color", Color.WHITE)
 	return label
 
 
-func _on_stats_changed(score: int, moves_left: int) -> void:
+func _on_stats_changed(score: int, moves_left: int, best_score: int) -> void:
 	score_label.text = "امتیاز\n%s" % score
-	moves_label.text = "حرکت باقی‌مانده\n%s" % moves_left
+	moves_label.text = "حرکت\n%s" % moves_left
+	best_label.text = "رکورد\n%s" % best_score
 
 
 func _on_message_changed(message: String) -> void:
 	status_label.text = message
+
+
+func _on_hint_pressed() -> void:
+	board.show_hint()
+
+
+func _on_shuffle_pressed() -> void:
+	board.shuffle_board()
 
 
 func _restart_game() -> void:
