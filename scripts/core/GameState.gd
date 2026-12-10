@@ -93,21 +93,22 @@ func try_swap(first: int, second: int) -> bool:
 	if first_special > SPECIAL_NONE or second_special > SPECIAL_NONE:
 		moves_left -= 1
 		var clear_lookup: Dictionary = {}
+		var rainbow_target_kind := -1
 		if first_special == SPECIAL_RAINBOW or second_special == SPECIAL_RAINBOW:
-			var target_kind := cells[second] if second_special == SPECIAL_RAINBOW else cells[first]
+			rainbow_target_kind = cells[second] if second_special == SPECIAL_RAINBOW else cells[first]
 			if first_special == SPECIAL_RAINBOW and second_special == SPECIAL_RAINBOW:
 				for index in range(cells.size()):
 					clear_lookup[index] = true
 			else:
 				for index in range(cells.size()):
-					if cells[index] == target_kind:
+					if cells[index] == rainbow_target_kind:
 						clear_lookup[index] = true
 			clear_lookup[first] = true
 			clear_lookup[second] = true
 		else:
 			clear_lookup[first] = true
 			clear_lookup[second] = true
-		_expand_special_effects(clear_lookup, target_kind if first_special == SPECIAL_RAINBOW or second_special == SPECIAL_RAINBOW else -1)
+		_expand_special_effects(clear_lookup, rainbow_target_kind)
 		_clear_cells_and_apply_gravity(clear_lookup, [])
 		_resolve_all_matches()
 		return true
