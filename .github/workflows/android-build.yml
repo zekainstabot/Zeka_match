@@ -76,7 +76,7 @@ jobs:
           test -n "$(find android/build -maxdepth 2 -type f -print -quit)"
           # The direct ZIP fallback installs sources but not Godot's version marker.
           # Godot checks this marker in the parent folder before starting Gradle.
-          printf '%s\\n' "$GODOT_VERSION.stable" > android/.build_version
+          printf '%s' "$GODOT_VERSION.stable" > android/.build_version
           touch android/build/.gdignore
 
       - name: Export installable debug APK
