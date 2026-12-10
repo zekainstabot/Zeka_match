@@ -1,0 +1,47 @@
+name: Android builds
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.7.2
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Android 16 SDK packages
+        shell: bash
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Import project and install Gradle template
+        shell: bash
+        run: |
+          mkdir -p build
+          godot --headless --editor --path . --import
+          godot --headless --editor --path . --install-android-build-template --quit
+
+      - name: Export installable debug APK
+        shell: bash
+        run: |
+          godot --headless --path . --export-debug "Android APK" build/ZekaMatch-debug.apk
+          test -s build/ZekaMatch-debug.apk
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZekaMatch-debug-apk
+          path: build/ZekaMatch-debug.apk
+          if-no-files-found: error
+          retention-days: 14
