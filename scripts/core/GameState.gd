@@ -140,12 +140,12 @@ func _resolve_all_matches() -> void:
 	while not matches.is_empty():
 		var match_size: int = matches.size()
 		var bonus: int = 0
-		if match_size >= 5:
+		if match_size >= 6:
+			bonus = 180
+		elif match_size == 5:
 			bonus = 100
 		elif match_size == 4:
 			bonus = 40
-		elif match_size >= 6:
-			bonus = 180
 		score += match_size * POINTS_PER_TILE + bonus
 		if score > best_score:
 			best_score = score
