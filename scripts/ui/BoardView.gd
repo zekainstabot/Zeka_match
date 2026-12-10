@@ -84,15 +84,21 @@ func _on_tile_pressed(index: int) -> void:
 	if game.special_types[selected_index] == GameState.SPECIAL_PROPELLER and selected_index != index:
 		var propeller_index := selected_index
 		selected_index = -1
-		if game.activate_propeller(propeller_index, index):
+		if game.is_adjacent(propeller_index, index) and game.special_types[index] > GameState.SPECIAL_NONE:
+			if game.try_swap(propeller_index, index):
+				message_changed.emit("ترکیب ویژه فعال شد!")
+				_emit_stats()
+		elif game.activate_propeller(propeller_index, index):
 			message_changed.emit("فرفره به هدف پرواز کرد!")
 			_emit_stats()
-			if game.is_objective_complete(target_score):
-				_finish_level(true)
-			_refresh_board()
-			if game.moves_left == 0 and not level_finished_sent:
-				_finish_level(game.is_objective_complete(target_score))
-			return
+		else:
+			message_changed.emit("این هدف قابل انتخاب نیست.")
+		if game.is_objective_complete(target_score):
+			_finish_level(true)
+		_refresh_board()
+		if game.moves_left == 0 and not level_finished_sent:
+			_finish_level(game.is_objective_complete(target_score))
+		return
 	if selected_index == index:
 		selected_index = -1
 		_refresh_board()
