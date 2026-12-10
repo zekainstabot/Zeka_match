@@ -2,40 +2,9 @@ extends RefCounted
 class_name ZekaLevelManager
 
 const SAVE_PATH := "user://zeka_match_progress.cfg"
-
-# Authored progression: gentle introduction, steady growth, then challenge milestones.
-const LEVELS: Array[Dictionary] = [
-	{"goal": 350, "moves": 24, "coins": 80, "tier": "آموزشی"},
-	{"goal": 500, "moves": 24, "coins": 85, "tier": "آسان"},
-	{"goal": 650, "moves": 23, "coins": 90, "tier": "آسان"},
-	{"goal": 800, "moves": 23, "coins": 95, "tier": "آسان"},
-	{"goal": 1050, "moves": 25, "coins": 110, "tier": "جایزه‌ای"},
-	{"goal": 1150, "moves": 22, "coins": 100, "tier": "متوسط"},
-	{"goal": 1300, "moves": 22, "coins": 105, "tier": "متوسط"},
-	{"goal": 1450, "moves": 21, "coins": 110, "tier": "متوسط"},
-	{"goal": 1600, "moves": 21, "coins": 115, "tier": "متوسط"},
-	{"goal": 1900, "moves": 23, "coins": 130, "tier": "جایزه‌ای"},
-	{"goal": 2050, "moves": 20, "coins": 120, "tier": "متوسط"},
-	{"goal": 2250, "moves": 20, "coins": 125, "tier": "متوسط"},
-	{"goal": 2450, "moves": 19, "coins": 130, "tier": "سخت"},
-	{"goal": 2650, "moves": 19, "coins": 135, "tier": "سخت"},
-	{"goal": 2950, "moves": 21, "coins": 150, "tier": "جایزه‌ای"},
-	{"goal": 3150, "moves": 18, "coins": 140, "tier": "سخت"},
-	{"goal": 3400, "moves": 18, "coins": 145, "tier": "سخت"},
-	{"goal": 3650, "moves": 17, "coins": 150, "tier": "سخت"},
-	{"goal": 3900, "moves": 17, "coins": 155, "tier": "سخت"},
-	{"goal": 4300, "moves": 19, "coins": 175, "tier": "جایزه‌ای"},
-	{"goal": 4550, "moves": 16, "coins": 165, "tier": "خیلی سخت"},
-	{"goal": 4850, "moves": 16, "coins": 170, "tier": "خیلی سخت"},
-	{"goal": 5150, "moves": 15, "coins": 175, "tier": "خیلی سخت"},
-	{"goal": 5450, "moves": 15, "coins": 180, "tier": "خیلی سخت"},
-	{"goal": 5900, "moves": 17, "coins": 200, "tier": "جایزه‌ای"},
-	{"goal": 6200, "moves": 14, "coins": 190, "tier": "خیلی سخت"},
-	{"goal": 6550, "moves": 14, "coins": 195, "tier": "خیلی سخت"},
-	{"goal": 6900, "moves": 13, "coins": 200, "tier": "خیلی سخت"},
-	{"goal": 7300, "moves": 13, "coins": 210, "tier": "خیلی سخت"},
-	{"goal": 7900, "moves": 15, "coins": 240, "tier": "جایزه‌ای"}
-]
+const CHAIN_SPOTS: Array[int] = [10, 17, 24, 31, 38, 45, 12, 19, 26, 33, 40, 5]
+const ICE_SPOTS: Array[int] = [4, 11, 18, 25, 32, 39, 46, 6, 13, 20, 27, 34]
+var LEVELS: Array[Dictionary] = []
 
 var unlocked_level: int = 1
 var zeka_coins: int = 0
@@ -44,7 +13,55 @@ var completed_levels: Dictionary = {}
 
 
 func _init() -> void:
+	_build_levels()
 	load_progress()
+
+
+func _build_levels() -> void:
+	LEVELS.clear()
+	var goals: Array[int] = [
+		350, 500, 650, 800, 1050, 1150, 1300, 1450, 1600, 1900,
+		2050, 2250, 2450, 2650, 2950, 3150, 3400, 3650, 3900, 4300,
+		4550, 4850, 5150, 5450, 5900, 6200, 6550, 6900, 7300, 7900,
+		8300, 8700, 9200, 9700, 10300
+	]
+	var moves: Array[int] = [
+		24, 24, 23, 23, 25, 22, 22, 21, 21, 23,
+		20, 20, 19, 19, 21, 18, 18, 17, 17, 19,
+		16, 16, 15, 15, 17, 14, 14, 13, 13, 15,
+		15, 14, 14, 13, 13
+	]
+	for i in range(goals.size()):
+		var number := i + 1
+		var config: Dictionary = {
+			"goal": goals[i],
+			"moves": moves[i],
+			"coins": 80 + number * 5,
+			"tier": "آموزشی" if number <= 3 else "آسان" if number <= 10 else "متوسط"
+		}
+		if number >= 11 and number <= 20:
+			var chain_count := number - 10
+			config["mechanic"] = "chain"
+			config["chain_cells"] = CHAIN_SPOTS.slice(0, chain_count)
+			config["chain_target"] = chain_count
+			config["tier"] = "آموزش زنجیر" if number <= 13 else "تمرین زنجیر"
+		elif number >= 21 and number <= 28:
+			var ice_count := number - 20
+			config["mechanic"] = "ice"
+			config["ice_cells"] = ICE_SPOTS.slice(0, ice_count)
+			config["ice_target"] = ice_count
+			config["tier"] = "آموزش یخ" if number <= 23 else "تمرین یخ"
+		elif number >= 29:
+			var mixed_count := number - 28
+			var chain_count := mini(3 + mixed_count, 8)
+			var ice_count := mini(2 + mixed_count, 7)
+			config["mechanic"] = "chain_ice"
+			config["chain_cells"] = CHAIN_SPOTS.slice(0, chain_count)
+			config["ice_cells"] = ICE_SPOTS.slice(0, ice_count)
+			config["chain_target"] = chain_count
+			config["ice_target"] = ice_count
+			config["tier"] = "ترکیبی"
+		LEVELS.append(config)
 
 
 func get_level(level_number: int) -> Dictionary:
