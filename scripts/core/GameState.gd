@@ -14,10 +14,10 @@ var best_score: int = 0
 var moves_left: int = STARTING_MOVES
 
 
-func start_new_game() -> void:
+func start_new_game(starting_moves: int = STARTING_MOVES) -> void:
 	randomize()
 	score = 0
-	moves_left = STARTING_MOVES
+	moves_left = maxi(1, starting_moves)
 	_load_best_score()
 	_generate_clean_board()
 
