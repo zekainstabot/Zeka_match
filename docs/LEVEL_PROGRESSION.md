@@ -26,6 +26,15 @@ A new mechanic is not considered taught until the player has seen it alone, prac
 
 The exact level goals, move counts, obstacle locations and quantities are tuned during playtesting. Do not increase difficulty merely by inflating target scores.
 
+## Implemented obstacle rules
+
+- **Chain:** a chained tile cannot be selected or swapped. A match on that tile or on an orthogonally adjacent tile removes one chain layer. The tile stays in its cell when only an adjacent match breaks its chain.
+- **Ice:** ice is an overlay on a cell. Matching the tile under the ice removes one ice layer; the matched tile then follows normal match-and-refill behavior.
+- **Mixed levels:** the player must reach the score goal and clear both the required chain count and required ice count before moves run out.
+- The board displays chain and ice markers, prevents swaps involving locked tiles, excludes locked tiles from hints, and updates obstacle progress in the objective HUD.
+- Each mechanic chapter shows a short rule reminder. The result screen replaces the board after a win or loss.
+
+
 ## Future mechanic insertion rule
 
 When a future mechanic is approved:
@@ -43,4 +52,4 @@ When a future mechanic is approved:
 
 ## Implementation status
 
-This is the design contract. The current gameplay code still needs the actual chain/ice board rules, visuals, interaction, and level-layout data before these obstacle chapters can be playable. Do not label obstacle levels as implemented until those systems are integrated and tested.
+The first playable implementation of the chain and ice rules, level layouts, objective tracking, and tutorial reminders has been added to the Godot project. It still requires a successful Android export and hands-on gameplay testing before it can be considered verified.
