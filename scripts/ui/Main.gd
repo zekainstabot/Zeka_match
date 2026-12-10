@@ -6,6 +6,7 @@ var score_label: Label
 var moves_label: Label
 var status_label: Label
 var board: Control
+var layout: VBoxContainer
 
 
 func _ready() -> void:
@@ -26,7 +27,7 @@ func _build_screen() -> void:
 	margin.add_theme_constant_override("margin_bottom", 24)
 	add_child(margin)
 
-	var layout := VBoxContainer.new()
+	layout = VBoxContainer.new()
 	layout.add_theme_constant_override("separation", 14)
 	margin.add_child(layout)
 
@@ -103,7 +104,6 @@ func _restart_game() -> void:
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	board.stats_changed.connect(_on_stats_changed)
 	board.message_changed.connect(_on_message_changed)
-	var layout: VBoxContainer = get_child(1).get_child(0)
 	layout.add_child(board)
 	layout.move_child(board, 3)
 	status_label.text = "سه شکل یکسان یا بیشتر را ردیف کن."
