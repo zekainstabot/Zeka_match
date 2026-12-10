@@ -3,6 +3,7 @@ class_name ZekaBoardView
 
 signal stats_changed(score: int, moves_left: int, best_score: int)
 signal message_changed(message: String)
+signal level_finished(won: bool, final_score: int)
 
 const GameState = preload("res://scripts/core/GameState.gd")
 const SYMBOLS: Array[String] = ["◆", "●", "▲", "■", "✦"]
@@ -19,11 +20,21 @@ var grid: GridContainer
 var tile_buttons: Array[Button] = []
 var selected_index: int = -1
 var hint_pair: Array[int] = []
+var level_number: int = 1
+var target_score: int = 500
+var level_moves: int = 24
+var level_finished_sent: bool = false
+
+
+func configure_level(number: int, config: Dictionary) -> void:
+	level_number = number
+	target_score = int(config.get("goal", 500))
+	level_moves = int(config.get("moves", 24))
 
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(0, 0)
-	game.start_new_game()
+	game.start_new_game(level_moves)
 	_build_board()
 	_refresh_board()
 	_emit_stats()
@@ -75,11 +86,16 @@ func _on_tile_pressed(index: int) -> void:
 	if game.try_swap(first, index):
 		message_changed.emit("ترکیب موفق! ادامه بده.")
 		_emit_stats()
+		if game.score >= target_score:
+			_finish_level(true)
 	else:
 		message_changed.emit("این جابه‌جایی ترکیبی نمی‌سازد.")
 	_refresh_board()
-	if game.moves_left == 0:
-		message_changed.emit("بازی تمام شد! امتیاز: %s" % game.score)
+	if game.moves_left == 0 and not level_finished_sent:
+		if game.score >= target_score:
+			_finish_level(true)
+		else:
+			_finish_level(false)
 
 
 func show_hint() -> void:
@@ -131,3 +147,11 @@ func _refresh_board() -> void:
 		hover_style.bg_color = TILE_COLORS[kind]
 		tile.add_theme_stylebox_override("hover", hover_style)
 		tile.add_theme_stylebox_override("pressed", hover_style)
+
+
+func _finish_level(won: bool) -> void:
+	if level_finished_sent:
+		return
+	level_finished_sent = true
+	message_changed.emit("مرحله %s با موفقیت تمام شد!" % level_number if won else "حرکت‌ها تمام شد؛ دوباره تلاش کن.")
+	level_finished.emit(won, game.score)
