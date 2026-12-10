@@ -138,9 +138,21 @@ func has_possible_moves() -> bool:
 
 func shuffle_board() -> void:
 	var original: Array[int] = cells.duplicate()
+	var original_specials: Array[int] = special_types.duplicate()
 	for attempt in range(250):
 		cells = original.duplicate()
-		cells.shuffle()
+		special_types = original_specials.duplicate()
+		var order: Array[int] = []
+		for index in range(cells.size()):
+			order.append(index)
+		order.shuffle()
+		var shuffled_cells: Array[int] = []
+		var shuffled_specials: Array[int] = []
+		for index in order:
+			shuffled_cells.append(original[index])
+			shuffled_specials.append(original_specials[index])
+		cells = shuffled_cells
+		special_types = shuffled_specials
 		if _find_matches().is_empty() and has_possible_moves():
 			return
 	_generate_clean_board()
@@ -149,6 +161,8 @@ func shuffle_board() -> void:
 func _is_valid_match_swap(first: int, second: int) -> bool:
 	if is_cell_locked(first) or is_cell_locked(second):
 		return false
+	if special_types[first] > SPECIAL_NONE or special_types[second] > SPECIAL_NONE:
+		return true
 	_swap_cells(first, second)
 	var creates_match: bool = not _find_matches().is_empty()
 	_swap_cells(first, second)
@@ -244,6 +258,8 @@ func _find_special_creation(matches: Array, preferred_cell: int) -> Dictionary:
 			candidates.append(index)
 
 	for index in candidates:
+		if special_types[index] > SPECIAL_NONE:
+			continue
 		var kind := cells[index]
 		var row := int(index / WIDTH)
 		var col := index % WIDTH
