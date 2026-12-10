@@ -64,7 +64,7 @@ func _build_board() -> void:
 
 
 func _on_tile_pressed(index: int) -> void:
-	if game.moves_left <= 0:
+	if level_finished_sent or game.moves_left <= 0:
 		return
 	hint_pair.clear()
 	if selected_index == -1:
@@ -99,7 +99,7 @@ func _on_tile_pressed(index: int) -> void:
 
 
 func show_hint() -> void:
-	if game.moves_left <= 0:
+	if level_finished_sent or game.moves_left <= 0:
 		return
 	selected_index = -1
 	hint_pair = game.find_hint_move()
@@ -112,7 +112,7 @@ func show_hint() -> void:
 
 
 func shuffle_board() -> void:
-	if game.moves_left <= 0:
+	if level_finished_sent or game.moves_left <= 0:
 		return
 	selected_index = -1
 	hint_pair.clear()
