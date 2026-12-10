@@ -132,6 +132,15 @@ func _refresh_board() -> void:
 		var tile: Button = tile_buttons[i]
 		var kind: int = game.cells[i]
 		var symbol := SYMBOLS[kind]
+		match game.special_types[i]:
+			GameState.SPECIAL_ROCKET_H:
+				symbol = "🚀↔"
+			GameState.SPECIAL_ROCKET_V:
+				symbol = "🚀↕"
+			GameState.SPECIAL_RAINBOW:
+				symbol = "🌈"
+			GameState.SPECIAL_BOMB:
+				symbol = "💣"
 		if game.is_cell_locked(i):
 			symbol = "⛓ " + symbol
 		if game.ice_layers[i] > 0:
