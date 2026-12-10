@@ -39,6 +39,15 @@ After each 15-level chapter, insert one separate bonus stage. The bonus stage is
 - Mixed levels require the score goal and all listed obstacle targets to be completed.
 - The board displays obstacle markers and the HUD tracks remaining obstacle objectives.
 
+## Match combinations and special pieces
+
+- A normal match of exactly three clears only those matched tiles.
+- A straight match of four creates a directional rocket at the swap destination when possible; horizontal matches create a row rocket and vertical matches create a column rocket.
+- A straight match of five creates a rainbow piece. Swapping it with a normal tile clears all tiles of that tile's color.
+- A same-color L/T crossing with at least three tiles in both directions creates a bomb that clears a 3×3 area.
+- Special pieces remain on the board until matched or swapped with an adjacent tile. Special effects can trigger other special pieces in their affected area.
+- Special pieces are displayed with distinct board symbols. Their interaction with ice and chains follows the existing obstacle damage rules.
+
 ## Rewards and unlocks
 
 - First completion of any regular or bonus stage grants its regular coin reward and exactly 1 Zeka Coin.
@@ -53,4 +62,4 @@ Existing saved campaign progress is migrated from the previous 35-stage layout t
 
 ## Verification status
 
-The new 64-stage layout and difficulty metadata are implemented in code. Android export and hands-on gameplay testing are still required before this campaign is considered verified.
+The 64-stage layout, difficulty metadata, and first implementation of special match pieces are committed. The new match rules still require Godot editor/import validation and hands-on gameplay testing; Android export is not yet verified.
