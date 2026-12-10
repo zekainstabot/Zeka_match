@@ -201,20 +201,24 @@ func _on_shuffle_pressed() -> void:
 
 
 func _on_level_finished(won: bool, final_score: int) -> void:
+	_clear_layout()
+	layout.add_child(_make_label("ZEKA MATCH", 30))
+	wallet_label = _make_label(_wallet_text(), 16)
+	layout.add_child(wallet_label)
 	if won:
 		var reward: Dictionary = levels.complete_level(current_level, final_score)
-		wallet_label.text = _wallet_text()
-		layout.add_child(_make_label("مرحله با موفقیت تمام شد!", 22))
+		layout.add_child(_make_label("مرحله با موفقیت تمام شد!", 23))
+		layout.add_child(_make_label("امتیاز نهایی: %s" % final_score, 17))
 		var reward_text := "+%s سکه" % reward.coins
 		if int(reward.zeka_coins) > 0:
 			reward_text += "   |   +۱ زکا کوین"
 		else:
 			reward_text += "   |   بدون جایزهٔ تکراری"
-		layout.add_child(_make_label("⭐ %s ستاره   |   %s" % [reward.stars, reward_text], 18))
+		layout.add_child(_make_label("⭐ %s ستاره\n%s" % [reward.stars, reward_text], 19))
 		if current_level < levels.get_level_count():
 			layout.add_child(_make_button("مرحله بعدی", _start_level.bind(current_level + 1)))
-		layout.add_child(_make_button("نقشه مراحل", _show_map))
 	else:
-		layout.add_child(_make_label("این بار نشد؛ دوباره تلاش کن!", 21))
+		layout.add_child(_make_label("حرکت‌ها تمام شد!", 23))
+		layout.add_child(_make_label("امتیاز این تلاش: %s" % final_score, 17))
 		layout.add_child(_make_button("تلاش دوباره", _start_level.bind(current_level)))
-		layout.add_child(_make_button("نقشه مراحل", _show_map))
+	layout.add_child(_make_button("نقشه مراحل", _show_map))
