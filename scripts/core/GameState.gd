@@ -61,6 +61,8 @@ func is_objective_complete(target_score: int) -> bool:
 func _generate_clean_board() -> void:
 	cells.clear()
 	cells.resize(WIDTH * HEIGHT)
+	special_types.resize(WIDTH * HEIGHT)
+	special_types.fill(SPECIAL_NONE)
 	for row in range(HEIGHT):
 		for col in range(WIDTH):
 			var cell_index: int = row * WIDTH + col
