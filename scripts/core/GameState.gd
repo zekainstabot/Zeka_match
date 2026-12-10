@@ -398,7 +398,7 @@ func _is_part_of_same_colour_square(index: int, kind: int) -> bool:
 			var a := top_row * WIDTH + left_col
 			if cells[a] == kind and cells[a + 1] == kind and cells[a + WIDTH] == kind and cells[a + WIDTH + 1] == kind:
 				return true
-	return {}
+	return false
 
 
 func _expand_special_effects(clear_lookup: Dictionary, rainbow_kind: int) -> void:
