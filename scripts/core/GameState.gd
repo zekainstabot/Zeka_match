@@ -6,11 +6,17 @@ const HEIGHT: int = 7
 const KIND_COUNT: int = 5
 const STARTING_MOVES: int = 30
 const POINTS_PER_TILE: int = 10
+const SPECIAL_NONE: int = 0
+const SPECIAL_ROCKET_H: int = 1
+const SPECIAL_ROCKET_V: int = 2
+const SPECIAL_RAINBOW: int = 3
+const SPECIAL_BOMB: int = 4
 const SAVE_PATH: String = "user://zeka_match.cfg"
 
 var cells: Array[int] = []
 var chain_layers: Array[int] = []
 var ice_layers: Array[int] = []
+var special_types: Array[int] = []
 var chains_cleared: int = 0
 var ice_cleared: int = 0
 var chain_target: int = 0
@@ -32,6 +38,8 @@ func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictiona
 	ice_layers.resize(WIDTH * HEIGHT)
 	chain_layers.fill(0)
 	ice_layers.fill(0)
+	special_types.resize(WIDTH * HEIGHT)
+	special_types.fill(SPECIAL_NONE)
 	for cell_index in level_config.get("chain_cells", []):
 		if int(cell_index) >= 0 and int(cell_index) < chain_layers.size():
 			chain_layers[int(cell_index)] = 1
@@ -78,12 +86,37 @@ func try_swap(first: int, second: int) -> bool:
 		return false
 	if is_cell_locked(first) or is_cell_locked(second):
 		return false
+	var first_special := special_types[first]
+	var second_special := special_types[second]
 	_swap_cells(first, second)
+	_swap_specials(first, second)
+	if first_special > SPECIAL_NONE or second_special > SPECIAL_NONE:
+		moves_left -= 1
+		var clear_lookup: Dictionary = {}
+		if first_special == SPECIAL_RAINBOW or second_special == SPECIAL_RAINBOW:
+			var target_kind := cells[first] if second_special == SPECIAL_RAINBOW else cells[second]
+			if first_special == SPECIAL_RAINBOW and second_special == SPECIAL_RAINBOW:
+				for index in range(cells.size()):
+					clear_lookup[index] = true
+			else:
+				for index in range(cells.size()):
+					if cells[index] == target_kind:
+						clear_lookup[index] = true
+			clear_lookup[first] = true
+			clear_lookup[second] = true
+		else:
+			clear_lookup[first] = true
+			clear_lookup[second] = true
+		_expand_special_effects(clear_lookup, -1)
+		_clear_cells_and_apply_gravity(clear_lookup, [])
+		_resolve_all_matches()
+		return true
 	if _find_matches().is_empty():
 		_swap_cells(first, second)
+		_swap_specials(first, second)
 		return false
 	moves_left -= 1
-	_resolve_all_matches()
+	_resolve_all_matches(second)
 	return true
 
 
@@ -175,58 +208,179 @@ func _hit_chain(cell_index: int, hit_this_cascade: Dictionary) -> void:
 	chains_cleared += 1
 
 
-func _resolve_all_matches() -> void:
+func _resolve_all_matches(preferred_special_cell: int = -1) -> void:
 	var matches: Array = _find_matches()
 	while not matches.is_empty():
-		var match_lookup: Dictionary = {}
-		var chain_hits: Dictionary = {}
+		var clear_lookup: Dictionary = {}
 		for cell_index in matches:
-			match_lookup[int(cell_index)] = true
-		for cell_index in matches:
-			var index := int(cell_index)
-			if ice_layers[index] > 0:
-				ice_layers[index] -= 1
-				ice_cleared += 1
-			_hit_chain(index, chain_hits)
-			var row := int(index / WIDTH)
-			var col := index % WIDTH
-			if row > 0:
-				_hit_chain(index - WIDTH, chain_hits)
-			if row < HEIGHT - 1:
-				_hit_chain(index + WIDTH, chain_hits)
-			if col > 0:
-				_hit_chain(index - 1, chain_hits)
-			if col < WIDTH - 1:
-				_hit_chain(index + 1, chain_hits)
+			clear_lookup[int(cell_index)] = true
 
-		var match_size: int = matches.size()
-		var bonus: int = 0
-		if match_size >= 6:
-			bonus = 180
-		elif match_size == 5:
-			bonus = 100
-		elif match_size == 4:
-			bonus = 40
-		score += match_size * POINTS_PER_TILE + bonus
-		if score > best_score:
-			best_score = score
-			_save_best_score()
+		var creation := _find_special_creation(matches, preferred_special_cell)
+		preferred_special_cell = -1
+		if not creation.is_empty():
+			var created_at := int(creation.cell)
+			special_types[created_at] = int(creation.type)
+			clear_lookup.erase(created_at)
+
+		_expand_special_effects(clear_lookup, -1)
+		var matched_cells: Array[int] = []
 		for cell_index in matches:
-			cells[int(cell_index)] = -1
-		for col in range(WIDTH):
-			var write_row: int = HEIGHT - 1
-			for read_row in range(HEIGHT - 1, -1, -1):
-				var current_index: int = read_row * WIDTH + col
-				if cells[current_index] != -1:
-					cells[write_row * WIDTH + col] = cells[current_index]
-					write_row -= 1
-			while write_row >= 0:
-				cells[write_row * WIDTH + col] = randi_range(0, KIND_COUNT - 1)
-				write_row -= 1
+			matched_cells.append(int(cell_index))
+		_clear_cells_and_apply_gravity(clear_lookup, matched_cells)
 		matches = _find_matches()
+
+
+func _find_special_creation(matches: Array, preferred_cell: int) -> Dictionary:
+	var lookup: Dictionary = {}
+	for value in matches:
+		lookup[int(value)] = true
+	var candidates: Array[int] = []
+	if preferred_cell >= 0 and lookup.has(preferred_cell):
+		candidates.append(preferred_cell)
+	for value in matches:
+		var index := int(value)
+		if index != preferred_cell:
+			candidates.append(index)
+
+	for index in candidates:
+		var kind := cells[index]
+		var row := int(index / WIDTH)
+		var col := index % WIDTH
+		var horizontal := 1
+		var vertical := 1
+		var c := col - 1
+		while c >= 0 and cells[row * WIDTH + c] == kind and lookup.has(row * WIDTH + c):
+			horizontal += 1
+			c -= 1
+		c = col + 1
+		while c < WIDTH and cells[row * WIDTH + c] == kind and lookup.has(row * WIDTH + c):
+			horizontal += 1
+			c += 1
+		var r := row - 1
+		while r >= 0 and cells[r * WIDTH + col] == kind and lookup.has(r * WIDTH + col):
+			vertical += 1
+			r -= 1
+		r = row + 1
+		while r < HEIGHT and cells[r * WIDTH + col] == kind and lookup.has(r * WIDTH + col):
+			vertical += 1
+			r += 1
+
+		if horizontal >= 5 or vertical >= 5:
+			return {"cell": index, "type": SPECIAL_RAINBOW}
+		if horizontal >= 3 and vertical >= 3:
+			return {"cell": index, "type": SPECIAL_BOMB}
+		if horizontal >= 4:
+			return {"cell": index, "type": SPECIAL_ROCKET_H}
+		if vertical >= 4:
+			return {"cell": index, "type": SPECIAL_ROCKET_V}
+	return {}
+
+
+func _expand_special_effects(clear_lookup: Dictionary, rainbow_kind: int) -> void:
+	var queue: Array[int] = []
+	for key in clear_lookup.keys():
+		var index := int(key)
+		if index >= 0 and index < special_types.size() and special_types[index] > SPECIAL_NONE:
+			queue.append(index)
+	var processed: Dictionary = {}
+	while not queue.is_empty():
+		var index := queue.pop_front()
+		if processed.has(index):
+			continue
+		processed[index] = true
+		var special_type := special_types[index]
+		if special_type == SPECIAL_ROCKET_H:
+			var row := int(index / WIDTH)
+			for col in range(WIDTH):
+				_add_clear_cell(clear_lookup, queue, row * WIDTH + col)
+		elif special_type == SPECIAL_ROCKET_V:
+			var col := index % WIDTH
+			for row in range(HEIGHT):
+				_add_clear_cell(clear_lookup, queue, row * WIDTH + col)
+		elif special_type == SPECIAL_BOMB:
+			var center_row := int(index / WIDTH)
+			var center_col := index % WIDTH
+			for row in range(maxi(0, center_row - 1), mini(HEIGHT, center_row + 2)):
+				for col in range(maxi(0, center_col - 1), mini(WIDTH, center_col + 2)):
+					_add_clear_cell(clear_lookup, queue, row * WIDTH + col)
+		elif special_type == SPECIAL_RAINBOW:
+			var target := rainbow_kind if rainbow_kind >= 0 else cells[index]
+			for cell_index in range(cells.size()):
+				if cells[cell_index] == target:
+					_add_clear_cell(clear_lookup, queue, cell_index)
+
+
+func _add_clear_cell(clear_lookup: Dictionary, queue: Array[int], index: int) -> void:
+	if not clear_lookup.has(index):
+		clear_lookup[index] = true
+	if special_types[index] > SPECIAL_NONE and not queue.has(index):
+		queue.append(index)
+
+
+func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Array[int]) -> void:
+	var chain_hits: Dictionary = {}
+	for index in matched_cells:
+		_hit_chain(index, chain_hits)
+		var row := int(index / WIDTH)
+		var col := index % WIDTH
+		if row > 0:
+			_hit_chain(index - WIDTH, chain_hits)
+		if row < HEIGHT - 1:
+			_hit_chain(index + WIDTH, chain_hits)
+		if col > 0:
+			_hit_chain(index - 1, chain_hits)
+		if col < WIDTH - 1:
+			_hit_chain(index + 1, chain_hits)
+
+	for key in clear_lookup.keys():
+		var index := int(key)
+		if ice_layers[index] > 0:
+			ice_layers[index] -= 1
+			ice_cleared += 1
+		_hit_chain(index, chain_hits)
+
+	var cleared_count := clear_lookup.size()
+	score += cleared_count * POINTS_PER_TILE
+	if cleared_count >= 6:
+		score += 180
+	elif cleared_count == 5:
+		score += 100
+	elif cleared_count == 4:
+		score += 40
+	if score > best_score:
+		best_score = score
+		_save_best_score()
+
+	for key in clear_lookup.keys():
+		var index := int(key)
+		cells[index] = -1
+		special_types[index] = SPECIAL_NONE
+
+	for col in range(WIDTH):
+		var write_row: int = HEIGHT - 1
+		for read_row in range(HEIGHT - 1, -1, -1):
+			var current_index: int = read_row * WIDTH + col
+			if cells[current_index] != -1:
+				var target_index: int = write_row * WIDTH + col
+				cells[target_index] = cells[current_index]
+				special_types[target_index] = special_types[current_index]
+				if target_index != current_index:
+					special_types[current_index] = SPECIAL_NONE
+				write_row -= 1
+		while write_row >= 0:
+			var new_index: int = write_row * WIDTH + col
+			cells[new_index] = randi_range(0, KIND_COUNT - 1)
+			special_types[new_index] = SPECIAL_NONE
+			write_row -= 1
+
 	if not has_possible_moves():
 		shuffle_board()
 
+
+func _swap_specials(first: int, second: int) -> void:
+	var temporary := special_types[first]
+	special_types[first] = special_types[second]
+	special_types[second] = temporary
 
 func _load_best_score() -> void:
 	var config := ConfigFile.new()
