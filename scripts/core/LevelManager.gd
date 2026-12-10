@@ -2,8 +2,8 @@ extends RefCounted
 class_name ZekaLevelManager
 
 const SAVE_PATH := "user://zeka_match_progress.cfg"
-const CHAIN_SPOTS: Array[int] = [10, 17, 24, 31, 38, 45, 12, 19, 26, 33, 40, 5]
-const ICE_SPOTS: Array[int] = [4, 11, 18, 25, 32, 39, 46, 6, 13, 20, 27, 34]
+const CHAIN_SPOTS: Array[int] = [8, 24, 40, 12, 30, 44, 3, 19, 35, 47, 15, 27]
+const ICE_SPOTS: Array[int] = [2, 16, 31, 45, 9, 23, 37, 5, 20, 34, 41, 13]
 var LEVELS: Array[Dictionary] = []
 
 var unlocked_level: int = 1
@@ -53,8 +53,8 @@ func _build_levels() -> void:
 			config["tier"] = "آموزش یخ" if number <= 23 else "تمرین یخ"
 		elif number >= 29:
 			var mixed_count := number - 28
-			var chain_count := mini(3 + mixed_count, 8)
-			var ice_count := mini(2 + mixed_count, 7)
+			var chain_count := mini(2 + mixed_count, 6)
+			var ice_count := mini(1 + mixed_count, 5)
 			config["mechanic"] = "chain_ice"
 			config["chain_cells"] = CHAIN_SPOTS.slice(0, chain_count)
 			config["ice_cells"] = ICE_SPOTS.slice(0, ice_count)
