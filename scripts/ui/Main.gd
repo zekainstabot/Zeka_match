@@ -71,7 +71,8 @@ func _show_map() -> void:
 	layout.add_child(_make_label("مسیر مراحل", 24))
 	wallet_label = _make_label(_wallet_text(), 17)
 	layout.add_child(wallet_label)
-	layout.add_child(_make_label("۳۵ مرحله؛ مکانیک‌ها به‌تدریج آموزش داده می‌شوند.", 14))
+	layout.add_child(_make_label("۶۴ مرحله در ۴ فصل؛ هر ۱۵ مرحله یک مرحله جایزه.", 14))
+	layout.add_child(_make_label("آسان ۵  |  متوسط ۴  |  سخت ۳  |  خیلی سخت ۲  |  بینهایت سخت ۱", 13))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -85,7 +86,9 @@ func _show_map() -> void:
 	for number in range(1, levels.get_level_count() + 1):
 		var stage_button := Button.new()
 		var stars := levels.get_stars(number)
-		stage_button.text = "%s%s" % [number, " ★".repeat(stars)]
+		var stage_config: Dictionary = levels.get_level(number)
+		var stage_mark := " 🎁" if bool(stage_config.get("is_bonus", false)) else ""
+		stage_button.text = "%s%s%s" % [number, stage_mark, " ★".repeat(stars)]
 		stage_button.custom_minimum_size = Vector2(0, 62)
 		stage_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		stage_button.disabled = not levels.is_unlocked(number)
@@ -107,6 +110,8 @@ func _objective_text(config: Dictionary, chains: int = 0, ice: int = 0) -> Strin
 
 
 func _mechanic_tip(config: Dictionary) -> String:
+	if bool(config.get("is_bonus", false)):
+		return "مرحلهٔ جایزه! این مرحله پاداش سکهٔ بیشتری دارد."
 	var mechanic := str(config.get("mechanic", ""))
 	if mechanic == "chain":
 		return "آموزش زنجیر: مهرهٔ قفل‌شده جابه‌جا نمی‌شود؛ کنار آن ترکیب بساز تا زنجیر باز شود."
@@ -124,7 +129,8 @@ func _start_level(number: int) -> void:
 	var config: Dictionary = levels.get_level(number)
 	_clear_layout()
 	layout.add_child(_make_label("ZEKA MATCH", 30))
-	level_label = _make_label("مرحله %s  |  %s حرکت" % [number, config.moves], 17)
+	var stage_title := "مرحله جایزه" if bool(config.get("is_bonus", false)) else str(config.get("difficulty", "آسان"))
+	level_label = _make_label("مرحله %s  |  %s  |  %s حرکت" % [number, stage_title, config.moves], 17)
 	layout.add_child(level_label)
 	wallet_label = _make_label(_wallet_text(), 15)
 	layout.add_child(wallet_label)
@@ -216,7 +222,9 @@ func _on_level_finished(won: bool, final_score: int) -> void:
 			reward_text += "   |   بدون جایزهٔ تکراری"
 		layout.add_child(_make_label("⭐ %s ستاره\n%s" % [reward.stars, reward_text], 19))
 		if current_level < levels.get_level_count():
-			layout.add_child(_make_button("مرحله بعدی", _start_level.bind(current_level + 1)))
+			var next_config: Dictionary = levels.get_level(current_level + 1)
+			var next_title := "مرحله جایزه" if bool(next_config.get("is_bonus", false)) else str(next_config.get("difficulty", "آسان"))
+			layout.add_child(_make_button("ادامه - %s" % next_title, _start_level.bind(current_level + 1)))
 	else:
 		layout.add_child(_make_label("حرکت‌ها تمام شد!", 23))
 		layout.add_child(_make_label("امتیاز این تلاش: %s" % final_score, 17))
