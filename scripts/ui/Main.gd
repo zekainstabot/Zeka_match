@@ -106,6 +106,17 @@ func _objective_text(config: Dictionary, chains: int = 0, ice: int = 0) -> Strin
 	return "   |   ".join(parts)
 
 
+func _mechanic_tip(config: Dictionary) -> String:
+	var mechanic := str(config.get("mechanic", ""))
+	if mechanic == "chain":
+		return "آموزش زنجیر: مهرهٔ قفل‌شده جابه‌جا نمی‌شود؛ کنار آن ترکیب بساز تا زنجیر باز شود."
+	if mechanic == "ice":
+		return "آموزش یخ: مهره‌ای را که زیر یخ است در یک ترکیب قرار بده تا یخ پاک شود."
+	if mechanic == "chain_ice":
+		return "مرحلهٔ ترکیبی: هم زنجیرها را باز کن و هم مهره‌های یخی را پاک کن."
+	return "سه مهرهٔ یکسان را ردیف کن و به هدف امتیاز برس."
+
+
 func _start_level(number: int) -> void:
 	if not levels.is_unlocked(number):
 		return
@@ -151,7 +162,7 @@ func _start_level(number: int) -> void:
 	board.message_changed.connect(_on_message_changed)
 	board.level_finished.connect(_on_level_finished)
 	layout.add_child(board)
-	status_label = _make_label("سه مهره یکسان را ردیف کن و به هدف برس.", 14)
+	status_label = _make_label(_mechanic_tip(config), 14)
 	layout.add_child(status_label)
 	layout.add_child(_make_button("بازگشت به نقشه مراحل", _show_map))
 
