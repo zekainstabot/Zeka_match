@@ -11,6 +11,7 @@ const SPECIAL_ROCKET_H: int = 1
 const SPECIAL_ROCKET_V: int = 2
 const SPECIAL_RAINBOW: int = 3
 const SPECIAL_BOMB: int = 4
+const SPECIAL_PROPELLER: int = 5
 const SAVE_PATH: String = "user://zeka_match.cfg"
 
 var cells: Array[int] = []
@@ -94,25 +95,7 @@ func try_swap(first: int, second: int) -> bool:
 	_swap_specials(first, second)
 	if first_special > SPECIAL_NONE or second_special > SPECIAL_NONE:
 		moves_left -= 1
-		var clear_lookup: Dictionary = {}
-		var rainbow_target_kind := -1
-		if first_special == SPECIAL_RAINBOW or second_special == SPECIAL_RAINBOW:
-			rainbow_target_kind = cells[second] if second_special == SPECIAL_RAINBOW else cells[first]
-			if first_special == SPECIAL_RAINBOW and second_special == SPECIAL_RAINBOW:
-				for index in range(cells.size()):
-					clear_lookup[index] = true
-			else:
-				for index in range(cells.size()):
-					if cells[index] == rainbow_target_kind:
-						clear_lookup[index] = true
-			clear_lookup[first] = true
-			clear_lookup[second] = true
-		else:
-			clear_lookup[first] = true
-			clear_lookup[second] = true
-		_expand_special_effects(clear_lookup, rainbow_target_kind)
-		_clear_cells_and_apply_gravity(clear_lookup, [])
-		_resolve_all_matches()
+		_resolve_special_swap(first, second, first_special, second_special)
 		return true
 	if _find_matches().is_empty():
 		_swap_cells(first, second)
@@ -121,6 +104,90 @@ func try_swap(first: int, second: int) -> bool:
 	moves_left -= 1
 	_resolve_all_matches(second)
 	return true
+
+
+func activate_propeller(propeller_cell: int, target_cell: int = -1) -> bool:
+	if moves_left <= 0 or propeller_cell < 0 or propeller_cell >= cells.size():
+		return false
+	if special_types[propeller_cell] != SPECIAL_PROPELLER:
+		return false
+	if target_cell < 0 or target_cell >= cells.size():
+		target_cell = _random_target_cell(propeller_cell)
+	moves_left -= 1
+	var clear_lookup: Dictionary = {}
+	clear_lookup[propeller_cell] = true
+	clear_lookup[target_cell] = true
+	_expand_special_effects(clear_lookup, -1)
+	_clear_cells_and_apply_gravity(clear_lookup, [])
+	_resolve_all_matches()
+	return true
+
+
+func _resolve_special_swap(first: int, second: int, first_type: int, second_type: int) -> void:
+	var clear_lookup: Dictionary = {}
+	var rainbow_cell := first if first_type == SPECIAL_RAINBOW else second
+	var other_cell := second if rainbow_cell == first else first
+	var other_type := special_types[other_cell]
+	if first_type == SPECIAL_BOMB and second_type == SPECIAL_BOMB:
+		var center_row := int((int(first / WIDTH) + int(second / WIDTH)) / 2)
+		var center_col := int((first % WIDTH + second % WIDTH) / 2)
+		for row in range(maxi(0, center_row - 2), mini(HEIGHT, center_row + 3)):
+			for col in range(maxi(0, center_col - 2), mini(WIDTH, center_col + 3)):
+				clear_lookup[row * WIDTH + col] = true
+	elif first_type in [SPECIAL_ROCKET_H, SPECIAL_ROCKET_V] and second_type in [SPECIAL_ROCKET_H, SPECIAL_ROCKET_V]:
+		var row := int(first / WIDTH)
+		var col := second % WIDTH
+		for c in range(WIDTH):
+			clear_lookup[row * WIDTH + c] = true
+		for r in range(HEIGHT):
+			clear_lookup[r * WIDTH + col] = true
+	elif SPECIAL_RAINBOW in [first_type, second_type] and other_type in [SPECIAL_ROCKET_H, SPECIAL_ROCKET_V, SPECIAL_BOMB]:
+		var target_kind := cells[other_cell]
+		for index in range(cells.size()):
+			if cells[index] == target_kind:
+				special_types[index] = other_type
+				clear_lookup[index] = true
+		clear_lookup[rainbow_cell] = true
+	elif SPECIAL_RAINBOW in [first_type, second_type] and other_type == SPECIAL_PROPELLER:
+		var target_kind := cells[other_cell]
+		for index in range(cells.size()):
+			if cells[index] == target_kind:
+				clear_lookup[index] = true
+				if index % 2 == 0:
+					special_types[index] = SPECIAL_PROPELLER
+		clear_lookup[rainbow_cell] = true
+	elif SPECIAL_PROPELLER in [first_type, second_type]:
+		var center := other_cell
+		clear_lookup[center] = true
+		clear_lookup[_random_target_cell(center)] = true
+		clear_lookup[_random_target_cell(center)] = true
+		if other_type == SPECIAL_ROCKET_H or other_type == SPECIAL_ROCKET_V:
+			for index in range(cells.size()):
+				if (other_type == SPECIAL_ROCKET_H and int(index / WIDTH) == int(center / WIDTH)) or (other_type == SPECIAL_ROCKET_V and index % WIDTH == center % WIDTH):
+					clear_lookup[index] = true
+		elif other_type == SPECIAL_BOMB:
+			for row in range(maxi(0, int(center / WIDTH) - 1), mini(HEIGHT, int(center / WIDTH) + 2)):
+				for col in range(maxi(0, center % WIDTH - 1), mini(WIDTH, center % WIDTH + 2)):
+					clear_lookup[row * WIDTH + col] = true
+	elif first_type == SPECIAL_RAINBOW and second_type == SPECIAL_RAINBOW:
+		for index in range(cells.size()):
+			clear_lookup[index] = true
+	else:
+		clear_lookup[first] = true
+		clear_lookup[second] = true
+	_expand_special_effects(clear_lookup, -1)
+	_clear_cells_and_apply_gravity(clear_lookup, [])
+	_resolve_all_matches()
+
+
+func _random_target_cell(exclude_cell: int) -> int:
+	var candidates: Array[int] = []
+	for index in range(cells.size()):
+		if index != exclude_cell and not is_cell_locked(index):
+			candidates.append(index)
+	if candidates.is_empty():
+		return exclude_cell
+	return candidates[randi_range(0, candidates.size() - 1)]
 
 
 func find_hint_move() -> Array[int]:
@@ -212,6 +279,19 @@ func _find_matches() -> Array:
 				for match_row in range(row, end_row):
 					found[match_row * WIDTH + col] = true
 			row = end_row
+	# A same-colour 2x2 square is a valid four-tile match.
+	for row in range(HEIGHT - 1):
+		for col in range(WIDTH - 1):
+			var top_left := row * WIDTH + col
+			var top_right := top_left + 1
+			var bottom_left := top_left + WIDTH
+			var bottom_right := bottom_left + 1
+			var square_kind := cells[top_left]
+			if cells[top_right] == square_kind and cells[bottom_left] == square_kind and cells[bottom_right] == square_kind:
+				found[top_left] = true
+				found[top_right] = true
+				found[bottom_left] = true
+				found[bottom_right] = true
 	return found.keys()
 
 
@@ -284,14 +364,29 @@ func _find_special_creation(matches: Array, preferred_cell: int) -> Dictionary:
 			vertical += 1
 			r += 1
 
+		# A 2x2 square creates the flying propeller booster.
+		if _is_part_of_same_colour_square(index, kind):
+			return {"cell": index, "type": SPECIAL_PROPELLER}
 		if horizontal >= 5 or vertical >= 5:
 			return {"cell": index, "type": SPECIAL_RAINBOW}
-		if horizontal >= 3 and vertical >= 3:
-			return {"cell": index, "type": SPECIAL_BOMB}
+		if (horizontal >= 3 and vertical >= 2) or (vertical >= 3 and horizontal >= 2):
+			if matches.size() >= 5:
+				return {"cell": index, "type": SPECIAL_BOMB}
 		if horizontal >= 4:
 			return {"cell": index, "type": SPECIAL_ROCKET_H}
 		if vertical >= 4:
 			return {"cell": index, "type": SPECIAL_ROCKET_V}
+	return {}
+
+
+func _is_part_of_same_colour_square(index: int, kind: int) -> bool:
+	var row := int(index / WIDTH)
+	var col := index % WIDTH
+	for top_row in range(maxi(0, row - 1), mini(row + 1, HEIGHT - 2) + 1):
+		for left_col in range(maxi(0, col - 1), mini(col + 1, WIDTH - 2) + 1):
+			var a := top_row * WIDTH + left_col
+			if cells[a] == kind and cells[a + 1] == kind and cells[a + WIDTH] == kind and cells[a + WIDTH + 1] == kind:
+				return true
 	return {}
 
 
@@ -327,6 +422,15 @@ func _expand_special_effects(clear_lookup: Dictionary, rainbow_kind: int) -> voi
 			for cell_index in range(cells.size()):
 				if cells[cell_index] == target:
 					_add_clear_cell(clear_lookup, queue, cell_index)
+		elif special_type == SPECIAL_PROPELLER:
+			var target_cell := _random_target_cell(index)
+			_add_clear_cell(clear_lookup, queue, target_cell)
+			var target_row := int(target_cell / WIDTH)
+			var target_col := target_cell % WIDTH
+			# The propeller also chips nearby ice and chains when its target is hit.
+			for row in range(maxi(0, target_row - 1), mini(HEIGHT, target_row + 2)):
+				for col in range(maxi(0, target_col - 1), mini(WIDTH, target_col + 2)):
+					_add_clear_cell(clear_lookup, queue, row * WIDTH + col)
 
 
 func _add_clear_cell(clear_lookup: Dictionary, queue: Array[int], index: int) -> void:
