@@ -75,9 +75,24 @@ func _on_tile_pressed(index: int) -> void:
 	hint_pair.clear()
 	if selected_index == -1:
 		selected_index = index
-		message_changed.emit("یک مهرهٔ کناری را انتخاب کن.")
+		if game.special_types[index] == GameState.SPECIAL_PROPELLER:
+			message_changed.emit("هدف فرفره را انتخاب کن؛ روی خانهٔ دلخواه بزن.")
+		else:
+			message_changed.emit("یک مهرهٔ کناری را انتخاب کن.")
 		_refresh_board()
 		return
+	if game.special_types[selected_index] == GameState.SPECIAL_PROPELLER and selected_index != index:
+		var propeller_index := selected_index
+		selected_index = -1
+		if game.activate_propeller(propeller_index, index):
+			message_changed.emit("فرفره به هدف پرواز کرد!")
+			_emit_stats()
+			if game.is_objective_complete(target_score):
+				_finish_level(true)
+			_refresh_board()
+			if game.moves_left == 0 and not level_finished_sent:
+				_finish_level(game.is_objective_complete(target_score))
+			return
 	if selected_index == index:
 		selected_index = -1
 		_refresh_board()
@@ -141,6 +156,8 @@ func _refresh_board() -> void:
 				symbol = "🌈"
 			GameState.SPECIAL_BOMB:
 				symbol = "💣"
+			GameState.SPECIAL_PROPELLER:
+				symbol = "🌀"
 		if game.is_cell_locked(i):
 			symbol = "⛓ " + symbol
 		if game.ice_layers[i] > 0:
