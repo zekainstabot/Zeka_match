@@ -1,0 +1,108 @@
+extends Control
+class_name ZekaBoardView
+
+signal stats_changed(score: int, moves_left: int)
+signal message_changed(message: String)
+
+const GameState = preload("res://scripts/core/GameState.gd")
+const SYMBOLS: Array[String] = ["◆", "●", "▲", "■", "✦"]
+const TILE_COLORS: Array[Color] = [
+	Color("#f36b91"),
+	Color("#55c9e8"),
+	Color("#ffbd59"),
+	Color("#8b83f6"),
+	Color("#68d6a0")
+]
+
+var game = GameState.new()
+var grid: GridContainer
+var tile_buttons: Array[Button] = []
+var selected_index: int = -1
+
+
+func _ready() -> void:
+	custom_minimum_size = Vector2(0, 650)
+	game.start_new_game()
+	_build_board()
+	_refresh_board()
+	stats_changed.emit(game.score, game.moves_left)
+
+
+func _build_board() -> void:
+	grid = GridContainer.new()
+	grid.columns = GameState.WIDTH
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	grid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(grid)
+
+	for i in range(GameState.WIDTH * GameState.HEIGHT):
+		var tile := Button.new()
+		tile.custom_minimum_size = Vector2(0, 78)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		tile.add_theme_font_size_override("font_size", 34)
+		tile.add_theme_color_override("font_color", Color.WHITE)
+		tile.add_theme_color_override("font_hover_color", Color.WHITE)
+		tile.add_theme_color_override("font_pressed_color", Color.WHITE)
+		tile.focus_mode = Control.FOCUS_NONE
+		tile.pressed.connect(_on_tile_pressed.bind(i))
+		grid.add_child(tile)
+		tile_buttons.append(tile)
+
+
+func _on_tile_pressed(index: int) -> void:
+	if game.moves_left <= 0:
+		return
+
+	if selected_index == -1:
+		selected_index = index
+		message_changed.emit("یک مهرهٔ کناری را انتخاب کن.")
+		_refresh_board()
+		return
+
+	if selected_index == index:
+		selected_index = -1
+		_refresh_board()
+		return
+
+	if not game.is_adjacent(selected_index, index):
+		selected_index = index
+		_refresh_board()
+		return
+
+	var first: int = selected_index
+	selected_index = -1
+	if game.try_swap(first, index):
+		message_changed.emit("ترکیب موفق! ادامه بده.")
+		stats_changed.emit(game.score, game.moves_left)
+	else:
+		message_changed.emit("این جابه‌جایی ترکیبی نمی‌سازد.")
+	_refresh_board()
+
+	if game.moves_left == 0:
+		message_changed.emit("بازی تمام شد! امتیاز: %s" % game.score)
+
+
+func _refresh_board() -> void:
+	for i in range(tile_buttons.size()):
+		var tile: Button = tile_buttons[i]
+		var kind: int = game.cells[i]
+		tile.text = SYMBOLS[kind]
+		var style := StyleBoxFlat.new()
+		style.bg_color = TILE_COLORS[kind].darkened(0.12)
+		style.corner_radius_top_left = 13
+		style.corner_radius_top_right = 13
+		style.corner_radius_bottom_left = 13
+		style.corner_radius_bottom_right = 13
+		if i == selected_index:
+			style.border_width_left = 4
+			style.border_width_top = 4
+			style.border_width_right = 4
+			style.border_width_bottom = 4
+			style.border_color = Color.WHITE
+		tile.add_theme_stylebox_override("normal", style)
+		var hover_style := style.duplicate()
+		hover_style.bg_color = TILE_COLORS[kind]
+		tile.add_theme_stylebox_override("hover", hover_style)
+		tile.add_theme_stylebox_override("pressed", hover_style)
