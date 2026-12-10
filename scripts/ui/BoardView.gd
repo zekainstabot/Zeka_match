@@ -1,7 +1,7 @@
 extends Control
 class_name ZekaBoardView
 
-signal stats_changed(score: int, moves_left: int)
+signal stats_changed(score: int, moves_left: int, best_score: int)
 signal message_changed(message: String)
 
 const GameState = preload("res://scripts/core/GameState.gd")
@@ -18,14 +18,15 @@ var game = GameState.new()
 var grid: GridContainer
 var tile_buttons: Array[Button] = []
 var selected_index: int = -1
+var hint_pair: Array[int] = []
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(0, 650)
+	custom_minimum_size = Vector2(0, 0)
 	game.start_new_game()
 	_build_board()
 	_refresh_board()
-	stats_changed.emit(game.score, game.moves_left)
+	_emit_stats()
 
 
 func _build_board() -> void:
@@ -38,10 +39,10 @@ func _build_board() -> void:
 
 	for i in range(GameState.WIDTH * GameState.HEIGHT):
 		var tile := Button.new()
-		tile.custom_minimum_size = Vector2(0, 78)
+		tile.custom_minimum_size = Vector2(0, 58)
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		tile.add_theme_font_size_override("font_size", 34)
+		tile.add_theme_font_size_override("font_size", 28)
 		tile.add_theme_color_override("font_color", Color.WHITE)
 		tile.add_theme_color_override("font_hover_color", Color.WHITE)
 		tile.add_theme_color_override("font_pressed_color", Color.WHITE)
@@ -54,18 +55,16 @@ func _build_board() -> void:
 func _on_tile_pressed(index: int) -> void:
 	if game.moves_left <= 0:
 		return
-
+	hint_pair.clear()
 	if selected_index == -1:
 		selected_index = index
 		message_changed.emit("یک مهرهٔ کناری را انتخاب کن.")
 		_refresh_board()
 		return
-
 	if selected_index == index:
 		selected_index = -1
 		_refresh_board()
 		return
-
 	if not game.is_adjacent(selected_index, index):
 		selected_index = index
 		_refresh_board()
@@ -75,13 +74,39 @@ func _on_tile_pressed(index: int) -> void:
 	selected_index = -1
 	if game.try_swap(first, index):
 		message_changed.emit("ترکیب موفق! ادامه بده.")
-		stats_changed.emit(game.score, game.moves_left)
+		_emit_stats()
 	else:
 		message_changed.emit("این جابه‌جایی ترکیبی نمی‌سازد.")
 	_refresh_board()
-
 	if game.moves_left == 0:
 		message_changed.emit("بازی تمام شد! امتیاز: %s" % game.score)
+
+
+func show_hint() -> void:
+	if game.moves_left <= 0:
+		return
+	selected_index = -1
+	hint_pair = game.find_hint_move()
+	if hint_pair.is_empty():
+		game.shuffle_board()
+		message_changed.emit("صفحه دوباره چیده شد؛ حرکت تازه پیدا کن.")
+	else:
+		message_changed.emit("این دو مهره را جابه‌جا کن.")
+	_refresh_board()
+
+
+func shuffle_board() -> void:
+	if game.moves_left <= 0:
+		return
+	selected_index = -1
+	hint_pair.clear()
+	game.shuffle_board()
+	message_changed.emit("مهره‌ها دوباره چیده شدند.")
+	_refresh_board()
+
+
+func _emit_stats() -> void:
+	stats_changed.emit(game.score, game.moves_left, game.best_score)
 
 
 func _refresh_board() -> void:
@@ -95,12 +120,12 @@ func _refresh_board() -> void:
 		style.corner_radius_top_right = 13
 		style.corner_radius_bottom_left = 13
 		style.corner_radius_bottom_right = 13
-		if i == selected_index:
+		if i == selected_index or hint_pair.has(i):
 			style.border_width_left = 4
 			style.border_width_top = 4
 			style.border_width_right = 4
 			style.border_width_bottom = 4
-			style.border_color = Color.WHITE
+			style.border_color = Color("#fff2a6") if hint_pair.has(i) else Color.WHITE
 		tile.add_theme_stylebox_override("normal", style)
 		var hover_style := style.duplicate()
 		hover_style.bg_color = TILE_COLORS[kind]
