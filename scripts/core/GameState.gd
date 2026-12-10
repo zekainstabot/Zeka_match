@@ -9,17 +9,45 @@ const POINTS_PER_TILE: int = 10
 const SAVE_PATH: String = "user://zeka_match.cfg"
 
 var cells: Array[int] = []
+var chain_layers: Array[int] = []
+var ice_layers: Array[int] = []
+var chains_cleared: int = 0
+var ice_cleared: int = 0
+var chain_target: int = 0
+var ice_target: int = 0
 var score: int = 0
 var best_score: int = 0
 var moves_left: int = STARTING_MOVES
 
 
-func start_new_game(starting_moves: int = STARTING_MOVES) -> void:
+func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictionary = {}) -> void:
 	randomize()
 	score = 0
 	moves_left = maxi(1, starting_moves)
+	chains_cleared = 0
+	ice_cleared = 0
+	chain_target = int(level_config.get("chain_target", 0))
+	ice_target = int(level_config.get("ice_target", 0))
+	chain_layers.resize(WIDTH * HEIGHT)
+	ice_layers.resize(WIDTH * HEIGHT)
+	chain_layers.fill(0)
+	ice_layers.fill(0)
+	for cell_index in level_config.get("chain_cells", []):
+		if int(cell_index) >= 0 and int(cell_index) < chain_layers.size():
+			chain_layers[int(cell_index)] = 1
+	for cell_index in level_config.get("ice_cells", []):
+		if int(cell_index) >= 0 and int(cell_index) < ice_layers.size():
+			ice_layers[int(cell_index)] = 1
 	_load_best_score()
 	_generate_clean_board()
+
+
+func is_cell_locked(cell_index: int) -> bool:
+	return cell_index >= 0 and cell_index < chain_layers.size() and chain_layers[cell_index] > 0
+
+
+func is_objective_complete(target_score: int) -> bool:
+	return score >= target_score and chains_cleared >= chain_target and ice_cleared >= ice_target
 
 
 func _generate_clean_board() -> void:
@@ -47,6 +75,8 @@ func is_adjacent(first: int, second: int) -> bool:
 
 func try_swap(first: int, second: int) -> bool:
 	if moves_left <= 0 or not is_adjacent(first, second):
+		return false
+	if is_cell_locked(first) or is_cell_locked(second):
 		return false
 	_swap_cells(first, second)
 	if _find_matches().is_empty():
@@ -79,11 +109,12 @@ func shuffle_board() -> void:
 		cells.shuffle()
 		if _find_matches().is_empty() and has_possible_moves():
 			return
-	# Extremely unlikely fallback: create a fresh valid board.
 	_generate_clean_board()
 
 
 func _is_valid_match_swap(first: int, second: int) -> bool:
+	if is_cell_locked(first) or is_cell_locked(second):
+		return false
 	_swap_cells(first, second)
 	var creates_match: bool = not _find_matches().is_empty()
 	_swap_cells(first, second)
@@ -120,7 +151,6 @@ func _find_matches() -> Array:
 				for match_col in range(col, end_col):
 					found[row * WIDTH + match_col] = true
 			col = end_col
-
 	for col in range(WIDTH):
 		var row: int = 0
 		while row < HEIGHT:
@@ -135,9 +165,40 @@ func _find_matches() -> Array:
 	return found.keys()
 
 
+func _hit_chain(cell_index: int, hit_this_cascade: Dictionary) -> void:
+	if cell_index < 0 or cell_index >= chain_layers.size():
+		return
+	if chain_layers[cell_index] <= 0 or hit_this_cascade.has(cell_index):
+		return
+	hit_this_cascade[cell_index] = true
+	chain_layers[cell_index] -= 1
+	chains_cleared += 1
+
+
 func _resolve_all_matches() -> void:
 	var matches: Array = _find_matches()
 	while not matches.is_empty():
+		var match_lookup: Dictionary = {}
+		var chain_hits: Dictionary = {}
+		for cell_index in matches:
+			match_lookup[int(cell_index)] = true
+		for cell_index in matches:
+			var index := int(cell_index)
+			if ice_layers[index] > 0:
+				ice_layers[index] -= 1
+				ice_cleared += 1
+			_hit_chain(index, chain_hits)
+			var row := int(index / WIDTH)
+			var col := index % WIDTH
+			if row > 0:
+				_hit_chain(index - WIDTH, chain_hits)
+			if row < HEIGHT - 1:
+				_hit_chain(index + WIDTH, chain_hits)
+			if col > 0:
+				_hit_chain(index - 1, chain_hits)
+			if col < WIDTH - 1:
+				_hit_chain(index + 1, chain_hits)
+
 		var match_size: int = matches.size()
 		var bonus: int = 0
 		if match_size >= 6:
@@ -150,10 +211,8 @@ func _resolve_all_matches() -> void:
 		if score > best_score:
 			best_score = score
 			_save_best_score()
-
 		for cell_index in matches:
-			cells[cell_index] = -1
-
+			cells[int(cell_index)] = -1
 		for col in range(WIDTH):
 			var write_row: int = HEIGHT - 1
 			for read_row in range(HEIGHT - 1, -1, -1):
@@ -165,7 +224,6 @@ func _resolve_all_matches() -> void:
 				cells[write_row * WIDTH + col] = randi_range(0, KIND_COUNT - 1)
 				write_row -= 1
 		matches = _find_matches()
-
 	if not has_possible_moves():
 		shuffle_board()
 
