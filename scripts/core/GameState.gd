@@ -261,6 +261,8 @@ func _would_match_at(cell_index: int) -> bool:
 		return true
 	if row >= 2 and cells[cell_index - WIDTH] == value and cells[cell_index - 2 * WIDTH] == value:
 		return true
+	if row >= 1 and col >= 1 and cells[cell_index - 1] == value and cells[cell_index - WIDTH] == value and cells[cell_index - WIDTH - 1] == value:
+		return true
 	return false
 
 
