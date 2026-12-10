@@ -88,7 +88,7 @@ func _show_map() -> void:
 		var stars := levels.get_stars(number)
 		var stage_config: Dictionary = levels.get_level(number)
 		var stage_mark := "🎁 جایزه" if bool(stage_config.get("is_bonus", false)) else str(stage_config.get("difficulty", "آسان"))
-		stage_button.text = "%s\\n%s%s" % [number, stage_mark, " ★".repeat(stars)]
+		stage_button.text = "%s\n%s%s" % [number, stage_mark, " ★".repeat(stars)]
 		stage_button.custom_minimum_size = Vector2(0, 76)
 		stage_button.add_theme_font_size_override("font_size", 13)
 		stage_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
