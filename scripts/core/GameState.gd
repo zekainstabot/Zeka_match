@@ -19,10 +19,13 @@ func start_new_game() -> void:
 	cells.clear()
 	cells.resize(WIDTH * HEIGHT)
 
-	for i in range(cells.size()):
-		cells[i] = randi_range(0, KIND_COUNT - 1)
-		while _would_match_at(i):
-			cells[i] = randi_range(0, KIND_COUNT - 1)
+	# Fill row by row, checking only already-created cells (left and above).
+	for row in range(HEIGHT):
+		for col in range(WIDTH):
+			var cell_index: int = row * WIDTH + col
+			cells[cell_index] = randi_range(0, KIND_COUNT - 1)
+			while _would_match_at(cell_index):
+				cells[cell_index] = randi_range(0, KIND_COUNT - 1)
 
 
 func is_adjacent(first: int, second: int) -> bool:
@@ -40,8 +43,7 @@ func try_swap(first: int, second: int) -> bool:
 		return false
 
 	_swap_cells(first, second)
-	var matches: Array = _find_matches()
-	if matches.is_empty():
+	if _find_matches().is_empty():
 		_swap_cells(first, second)
 		return false
 
@@ -60,28 +62,12 @@ func _would_match_at(cell_index: int) -> bool:
 	var row: int = int(cell_index / WIDTH)
 	var col: int = cell_index % WIDTH
 	var value: int = cells[cell_index]
-	var horizontal: int = 1
-	var vertical: int = 1
 
-	var x: int = col - 1
-	while x >= 0 and cells[row * WIDTH + x] == value:
-		horizontal += 1
-		x -= 1
-	x = col + 1
-	while x < WIDTH and cells[row * WIDTH + x] == value:
-		horizontal += 1
-		x += 1
-
-	var y: int = row - 1
-	while y >= 0 and cells[y * WIDTH + col] == value:
-		vertical += 1
-		y -= 1
-	y = row + 1
-	while y < HEIGHT and cells[y * WIDTH + col] == value:
-		vertical += 1
-		y += 1
-
-	return horizontal >= 3 or vertical >= 3
+	if col >= 2 and cells[cell_index - 1] == value and cells[cell_index - 2] == value:
+		return true
+	if row >= 2 and cells[cell_index - WIDTH] == value and cells[cell_index - 2 * WIDTH] == value:
+		return true
+	return false
 
 
 func _find_matches() -> Array:
