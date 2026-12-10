@@ -75,13 +75,19 @@ func complete_level(level_number: int, score: int) -> Dictionary:
 	elif score >= int(config.goal) * 1.2:
 		stars = 2
 	var key := str(level_number)
+	var first_completion: bool = not completed_levels.has(key)
 	completed_levels[key] = maxi(stars, get_stars(level_number))
-	regular_coins += int(config.coins)
-	zeka_coins += 1
+	var coin_reward: int = 0
+	var zeka_reward: int = 0
+	if first_completion:
+		coin_reward = int(config.coins)
+		zeka_reward = 1
+		regular_coins += coin_reward
+		zeka_coins += zeka_reward
 	if level_number == unlocked_level and unlocked_level < LEVELS.size():
 		unlocked_level += 1
 	save_progress()
-	return {"stars": stars, "coins": int(config.coins), "zeka_coins": 1}
+	return {"stars": stars, "coins": coin_reward, "zeka_coins": zeka_reward, "first_completion": first_completion}
 
 
 func save_progress() -> void:
