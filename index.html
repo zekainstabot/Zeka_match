@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zeka Match</title>
+<style>
+:root{color-scheme:dark;--bg:#11152b;--panel:#202746;--ink:#f7f8ff;--muted:#aab3d2;--accent:#8c7bff}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 0,#303b70,var(--bg) 60%);font-family:Tahoma,Arial,sans-serif;color:var(--ink)}
+.app{width:min(100%,440px);padding:22px;border:1px solid #ffffff20;border-radius:26px;background:#171e39dd;box-shadow:0 24px 70px #0008}
+header{text-align:center}h1{margin:0;font-size:32px;letter-spacing:1px}h1 span{color:#a99cff}.sub{color:var(--muted);font-size:13px;margin:8px 0 20px}
+.stats{display:flex;justify-content:space-between;gap:10px;margin-bottom:14px}.stat{flex:1;background:var(--panel);padding:10px;border-radius:14px;text-align:center}.stat small{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.stat strong{font-size:20px}
+#board{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:9px;border-radius:18px;background:#0d1228;border:1px solid #ffffff18;touch-action:manipulation}
+.tile{aspect-ratio:1;border:0;border-radius:12px;background:#293253;display:grid;place-items:center;font-size:clamp(22px,7vw,34px);cursor:pointer;transition:transform .12s,background .12s;user-select:none}.tile:active{transform:scale(.9)}.tile.selected{outline:3px solid #fff;outline-offset:1px;background:#46517e}
+.controls{display:flex;align-items:center;justify-content:space-between;margin-top:15px;gap:10px;color:var(--muted);font-size:12px}
+button#restart{border:0;border-radius:12px;padding:11px 15px;background:linear-gradient(135deg,#9b8cff,#6b62ed);color:white;font-weight:bold;font-size:13px;cursor:pointer}
+#message{text-align:center;min-height:22px;margin-top:12px;color:#c9c4ff;font-size:13px}
+</style>
+</head>
+<body>
+<main class="app">
+<header><h1>ZEKA <span>MATCH</span></h1><p class="sub">ترکیب کن، امتیاز بگیر، رکوردت رو بشکن!</p></header>
+<section class="stats"><div class="stat"><small>امتیاز</small><strong id="score">۰</strong></div><div class="stat"><small>حرکت باقی‌مانده</small><strong id="moves">۳۰</strong></div><div class="stat"><small>هدف</small><strong>۱۰۰۰</strong></div></section>
+<div id="board" aria-label="صفحه بازی"></div>
+<div class="controls"><span>دو مهره کنار هم را انتخاب و جابه‌جا کن.</span><button id="restart">شروع دوباره</button></div>
+<div id="message" role="status">سه شکل یکسان یا بیشتر را ردیف کن.</div>
+</main>
+<script>
+const SIZE=7, SHAPES=['◆','●','▲','■','✦'];
+const boardEl=document.querySelector('#board'),scoreEl=document.querySelector('#score'),movesEl=document.querySelector('#moves'),messageEl=document.querySelector('#message');
+let cells=[],selected=-1,score=0,moves=30,locked=false;
+const fa=n=>n.toLocaleString('fa-IR');
+function randomShape(){return Math.floor(Math.random()*SHAPES.length)}
+function index(r,c){return r*SIZE+c}
+function neighbors(a,b){return Math.abs(Math.floor(a/SIZE)-Math.floor(b/SIZE))+Math.abs(a%SIZE-b%SIZE)===1}
+function initialBoard(){cells=Array.from({length:SIZE*SIZE},randomShape);for(let i=0;i<cells.length;i++){while(hasMatchAt(i))cells[i]=randomShape()}}
+function hasMatchAt(i){const r=Math.floor(i/SIZE),c=i%SIZE,v=cells[i];let h=1,w=1;for(let x=c-1;x>=0&&cells[index(r,x)]===v;x--)h++;for(let x=c+1;x<SIZE&&cells[index(r,x)]===v;x++)h++;for(let y=r-1;y>=0&&cells[index(y,c)]===v;y--)w++;for(let y=r+1;y<SIZE&&cells[index(y,c)]===v;y++)w++;return h>=3||w>=3}
+function render(){boardEl.innerHTML='';cells.forEach((v,i)=>{const b=document.createElement('button');b.className='tile'+(selected===i?' selected':'');b.textContent=SHAPES[v];b.setAttribute('aria-label','مهره '+(i+1));b.addEventListener('click',()=>choose(i));boardEl.appendChild(b)});scoreEl.textContent=fa(score);movesEl.textContent=fa(moves)}
+function choose(i){if(locked||moves<=0)return;if(selected<0){selected=i;render();return}if(selected===i){selected=-1;render();return}if(!neighbors(selected,i)){selected=i;render();return}swap(selected,i);selected=-1;const found=findMatches();if(!found.size){swap(i,selected===-1?i: selected); // restored below using saved positions
+return}}
+function swap(a,b){[cells[a],cells[b]]=[cells[b],cells[a]]}
+function findMatches(){const found=new Set();for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++){const i=index(r,c),v=cells[i];if(c<=SIZE-3&&cells[i+1]===v&&cells[i+2]===v){let x=c;while(x<SIZE&&cells[index(r,x)]===v)found.add(index(r,x++))}if(r<=SIZE-3&&cells[i+SIZE]===v&&cells[i+2*SIZE]===v){let y=r;while(y<SIZE&&cells[index(y,c)]===v)found.add(index(y++,c))}}return found}
+function resolve(){let matches=findMatches();if(!matches.size){locked=false;render();return}score+=matches.size*10;matches.forEach(i=>cells[i]=-1);for(let c=0;c<SIZE;c++){let remaining=[];for(let r=SIZE-1;r>=0;r--)if(cells[index(r,c)]!==-1)remaining.push(cells[index(r,c)]);while(remaining.length<SIZE)remaining.push(randomShape());for(let r=SIZE-1;r>=0;r--)cells[index(r,c)]=remaining[SIZE-1-r]}render();setTimeout(resolve,180)}
+function start(){score=0;moves=30;selected=-1;locked=false;initialBoard();messageEl.textContent='سه شکل یکسان یا بیشتر را ردیف کن.';render()}
+document.querySelector('#restart').addEventListener('click',start);
+start();
+</script>
+</body></html>
