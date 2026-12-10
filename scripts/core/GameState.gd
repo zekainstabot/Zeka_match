@@ -116,7 +116,13 @@ func activate_propeller(propeller_cell: int, target_cell: int = -1) -> bool:
 	moves_left -= 1
 	var clear_lookup: Dictionary = {}
 	clear_lookup[propeller_cell] = true
-	clear_lookup[target_cell] = true
+	var target_row := int(target_cell / WIDTH)
+	var target_col := target_cell % WIDTH
+	for row in range(maxi(0, target_row - 1), mini(HEIGHT, target_row + 2)):
+		for col in range(maxi(0, target_col - 1), mini(WIDTH, target_col + 2)):
+			clear_lookup[row * WIDTH + col] = true
+	# Prevent the propeller from choosing a second, random target.
+	special_types[propeller_cell] = SPECIAL_NONE
 	_expand_special_effects(clear_lookup, -1)
 	_clear_cells_and_apply_gravity(clear_lookup, [])
 	_resolve_all_matches()
@@ -125,9 +131,9 @@ func activate_propeller(propeller_cell: int, target_cell: int = -1) -> bool:
 
 func _resolve_special_swap(first: int, second: int, first_type: int, second_type: int) -> void:
 	var clear_lookup: Dictionary = {}
-	var rainbow_cell := first if first_type == SPECIAL_RAINBOW else second
-	var other_cell := second if rainbow_cell == first else first
-	var other_type := special_types[other_cell]
+	var rainbow_cell := second if first_type == SPECIAL_RAINBOW else first
+	var other_cell := first if rainbow_cell == second else second
+	var other_type := first_type if first_type != SPECIAL_RAINBOW else second_type
 	if first_type == SPECIAL_BOMB and second_type == SPECIAL_BOMB:
 		var center_row := int((int(first / WIDTH) + int(second / WIDTH)) / 2)
 		var center_col := int((first % WIDTH + second % WIDTH) / 2)
@@ -157,7 +163,9 @@ func _resolve_special_swap(first: int, second: int, first_type: int, second_type
 					special_types[index] = SPECIAL_PROPELLER
 		clear_lookup[rainbow_cell] = true
 	elif SPECIAL_PROPELLER in [first_type, second_type]:
+		var propeller_cell := second if first_type == SPECIAL_PROPELLER else first
 		var center := other_cell
+		clear_lookup[propeller_cell] = true
 		clear_lookup[center] = true
 		clear_lookup[_random_target_cell(center)] = true
 		clear_lookup[_random_target_cell(center)] = true
