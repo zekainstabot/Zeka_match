@@ -355,7 +355,7 @@ func _find_special_creation(matches: Array, preferred_cell: int) -> Dictionary:
 			continue
 		var kind := cells[index]
 		var row := int(index / WIDTH)
-		var col := index % WIDTH
+		var col: int = index % WIDTH
 		var horizontal := 1
 		var vertical := 1
 		var c := col - 1
@@ -409,7 +409,7 @@ func _expand_special_effects(clear_lookup: Dictionary, rainbow_kind: int) -> voi
 			queue.append(index)
 	var processed: Dictionary = {}
 	while not queue.is_empty():
-		var index := queue.pop_front()
+		var index: int = int(queue.pop_front())
 		if processed.has(index):
 			continue
 		processed[index] = true
@@ -424,7 +424,7 @@ func _expand_special_effects(clear_lookup: Dictionary, rainbow_kind: int) -> voi
 				_add_clear_cell(clear_lookup, queue, row * WIDTH + col)
 		elif special_type == SPECIAL_BOMB:
 			var center_row := int(index / WIDTH)
-			var center_col := index % WIDTH
+			var center_col: int = index % WIDTH
 			for row in range(maxi(0, center_row - 1), mini(HEIGHT, center_row + 2)):
 				for col in range(maxi(0, center_col - 1), mini(WIDTH, center_col + 2)):
 					_add_clear_cell(clear_lookup, queue, row * WIDTH + col)
