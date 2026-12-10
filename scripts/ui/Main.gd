@@ -132,5 +132,5 @@ func _restart_game() -> void:
 	board.stats_changed.connect(_on_stats_changed)
 	board.message_changed.connect(_on_message_changed)
 	layout.add_child(board)
-	layout.move_child(board, 3)
+	layout.move_child(board, 4)
 	status_label.text = "سه شکل یکسان یا بیشتر را ردیف کن."
