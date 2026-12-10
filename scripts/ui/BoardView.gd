@@ -1,7 +1,7 @@
 extends Control
 class_name ZekaBoardView
 
-signal stats_changed(score: int, moves_left: int, best_score: int)
+signal stats_changed(score: int, moves_left: int, best_score: int, chains_cleared: int, ice_cleared: int)
 signal message_changed(message: String)
 signal level_finished(won: bool, final_score: int)
 
@@ -23,18 +23,20 @@ var hint_pair: Array[int] = []
 var level_number: int = 1
 var target_score: int = 500
 var level_moves: int = 24
+var level_config: Dictionary = {}
 var level_finished_sent: bool = false
 
 
 func configure_level(number: int, config: Dictionary) -> void:
 	level_number = number
+	level_config = config.duplicate(true)
 	target_score = int(config.get("goal", 500))
 	level_moves = int(config.get("moves", 24))
 
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(0, 0)
-	game.start_new_game(level_moves)
+	game.start_new_game(level_moves, level_config)
 	_build_board()
 	_refresh_board()
 	_emit_stats()
@@ -47,13 +49,12 @@ func _build_board() -> void:
 	grid.add_theme_constant_override("v_separation", 6)
 	grid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(grid)
-
 	for i in range(GameState.WIDTH * GameState.HEIGHT):
 		var tile := Button.new()
 		tile.custom_minimum_size = Vector2(0, 58)
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		tile.add_theme_font_size_override("font_size", 28)
+		tile.add_theme_font_size_override("font_size", 25)
 		tile.add_theme_color_override("font_color", Color.WHITE)
 		tile.add_theme_color_override("font_hover_color", Color.WHITE)
 		tile.add_theme_color_override("font_pressed_color", Color.WHITE)
@@ -65,6 +66,11 @@ func _build_board() -> void:
 
 func _on_tile_pressed(index: int) -> void:
 	if level_finished_sent or game.moves_left <= 0:
+		return
+	if game.is_cell_locked(index):
+		selected_index = -1
+		message_changed.emit("این مهره با زنجیر قفل شده؛ کنار آن ترکیب بساز.")
+		_refresh_board()
 		return
 	hint_pair.clear()
 	if selected_index == -1:
@@ -80,22 +86,18 @@ func _on_tile_pressed(index: int) -> void:
 		selected_index = index
 		_refresh_board()
 		return
-
 	var first: int = selected_index
 	selected_index = -1
 	if game.try_swap(first, index):
-		message_changed.emit("ترکیب موفق! ادامه بده.")
+		message_changed.emit("ترکیب موفق! زنجیر و یخ پاک‌شده: %s / %s" % [game.chains_cleared, game.ice_cleared])
 		_emit_stats()
-		if game.score >= target_score:
+		if game.is_objective_complete(target_score):
 			_finish_level(true)
 	else:
-		message_changed.emit("این جابه‌جایی ترکیبی نمی‌سازد.")
+		message_changed.emit("این جابه‌جایی ترکیبی نمی‌سازد یا یکی از مهره‌ها قفل است.")
 	_refresh_board()
 	if game.moves_left == 0 and not level_finished_sent:
-		if game.score >= target_score:
-			_finish_level(true)
-		else:
-			_finish_level(false)
+		_finish_level(game.is_objective_complete(target_score))
 
 
 func show_hint() -> void:
@@ -122,20 +124,33 @@ func shuffle_board() -> void:
 
 
 func _emit_stats() -> void:
-	stats_changed.emit(game.score, game.moves_left, game.best_score)
+	stats_changed.emit(game.score, game.moves_left, game.best_score, game.chains_cleared, game.ice_cleared)
 
 
 func _refresh_board() -> void:
 	for i in range(tile_buttons.size()):
 		var tile: Button = tile_buttons[i]
 		var kind: int = game.cells[i]
-		tile.text = SYMBOLS[kind]
+		var symbol := SYMBOLS[kind]
+		if game.is_cell_locked(i):
+			symbol = "⛓ " + symbol
+		if game.ice_layers[i] > 0:
+			symbol = "❄ " + symbol
+		tile.text = symbol
 		var style := StyleBoxFlat.new()
 		style.bg_color = TILE_COLORS[kind].darkened(0.12)
 		style.corner_radius_top_left = 13
 		style.corner_radius_top_right = 13
 		style.corner_radius_bottom_left = 13
 		style.corner_radius_bottom_right = 13
+		if game.is_cell_locked(i):
+			style.bg_color = style.bg_color.darkened(0.35)
+		if game.ice_layers[i] > 0:
+			style.border_width_left = 3
+			style.border_width_top = 3
+			style.border_width_right = 3
+			style.border_width_bottom = 3
+			style.border_color = Color("#d8f6ff")
 		if i == selected_index or hint_pair.has(i):
 			style.border_width_left = 4
 			style.border_width_top = 4
