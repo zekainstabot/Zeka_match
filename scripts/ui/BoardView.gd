@@ -25,6 +25,7 @@ var target_score: int = 500
 var level_moves: int = 24
 var level_config: Dictionary = {}
 var level_finished_sent: bool = false
+var _is_animating: bool = false
 
 
 func configure_level(number: int, config: Dictionary) -> void:
@@ -65,7 +66,7 @@ func _build_board() -> void:
 
 
 func _on_tile_pressed(index: int) -> void:
-	if level_finished_sent or game.moves_left <= 0:
+	if level_finished_sent or game.moves_left <= 0 or _is_animating:
 		return
 	if game.is_cell_locked(index):
 		selected_index = -1
@@ -95,7 +96,7 @@ func _on_tile_pressed(index: int) -> void:
 			message_changed.emit("این هدف قابل انتخاب نیست.")
 		if game.is_objective_complete(target_score):
 			_finish_level(true)
-		_refresh_board()
+		_refresh_board(true)
 		if game.moves_left == 0 and not level_finished_sent:
 			_finish_level(game.is_objective_complete(target_score))
 		return
@@ -116,7 +117,7 @@ func _on_tile_pressed(index: int) -> void:
 			_finish_level(true)
 	else:
 		message_changed.emit("این جابه‌جایی ترکیبی نمی‌سازد یا یکی از مهره‌ها قفل است.")
-	_refresh_board()
+	_refresh_board(true)
 	if game.moves_left == 0 and not level_finished_sent:
 		_finish_level(game.is_objective_complete(target_score))
 
@@ -148,9 +149,12 @@ func _emit_stats() -> void:
 	stats_changed.emit(game.score, game.moves_left, game.best_score, game.chains_cleared, game.ice_cleared)
 
 
-func _refresh_board() -> void:
+func _refresh_board(animated: bool = false) -> void:
+	if animated:
+		_is_animating = true
 	for i in range(tile_buttons.size()):
 		var tile: Button = tile_buttons[i]
+		tile.disabled = _is_animating
 		var kind: int = game.cells[i]
 		var symbol := SYMBOLS[kind]
 		match game.special_types[i]:
@@ -194,6 +198,23 @@ func _refresh_board() -> void:
 		hover_style.bg_color = TILE_COLORS[kind]
 		tile.add_theme_stylebox_override("hover", hover_style)
 		tile.add_theme_stylebox_override("pressed", hover_style)
+	if animated:
+		var tween := create_tween().set_parallel(true)
+		for i in range(tile_buttons.size()):
+			var tile: Button = tile_buttons[i]
+			tile.pivot_offset = tile.size * 0.5
+			tile.scale = Vector2(0.78, 0.78)
+			tile.modulate.a = 0.55
+			var delay := float(i % GameState.WIDTH) * 0.012
+			tween.tween_property(tile, "scale", Vector2.ONE, 0.20).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tween.tween_property(tile, "modulate:a", 1.0, 0.16).set_delay(delay)
+		tween.finished.connect(_finish_board_animation)
+
+
+func _finish_board_animation() -> void:
+	_is_animating = false
+	for tile in tile_buttons:
+		tile.disabled = false
 
 
 func _finish_level(won: bool) -> void:
