@@ -111,5 +111,22 @@ func _test_board_view() -> void:
 				_check(false, "each board gem painter has a visible rectangle")
 	_check(visible_count == 49, "all active square-board gems are marked visible")
 	_check(coloured_count == 49, "all board gems receive non-white colours")
+
+	# Regression test: a refill must not flash/fade the whole board.
+	var changed_tile: Button = board.tile_buttons[0]
+	var steady_tile: Button = board.tile_buttons[1]
+	var changed_destination: Vector2 = changed_tile.position
+	var steady_position: Vector2 = steady_tile.position
+	var previous_kind: int = board.game.cells[0]
+	board._capture_board_state()
+	board.game.cells[0] = (previous_kind + 1) % GameState.KIND_COUNT
+	board._refresh_board(true)
+	_check(changed_tile.position.y < changed_destination.y, "refilled gem starts above its destination for falling animation")
+	_check(is_equal_approx(changed_tile.modulate.a, 1.0), "falling gem stays fully opaque; no blink fade")
+	_check(steady_tile.position == steady_position, "unaffected gem never moves during refill")
+	_check(is_equal_approx(steady_tile.modulate.a, 1.0), "unaffected gem stays fully opaque during refill")
+	await create_timer(0.85).timeout
+	_check(changed_tile.position.distance_to(changed_destination) < 1.0, "falling gem settles at its destination")
+	_check(steady_tile.position == steady_position, "unaffected gem remains stationary after animation")
 	board.queue_free()
 	await process_frame
