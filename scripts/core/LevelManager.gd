@@ -64,7 +64,8 @@ func _build_levels() -> void:
 				"chapter": chapter + 1,
 				"chapter_rank": rank,
 				"is_bonus": false,
-				"mechanic": "basic"
+				"mechanic": "basic",
+				"board_shape": _shape_for_level(chapter, rank)
 			}
 
 			if chapter == 1 and rank <= 15:
@@ -105,7 +106,8 @@ func _build_levels() -> void:
 			"chapter": chapter + 1,
 			"chapter_rank": 16,
 			"is_bonus": true,
-			"mechanic": "basic" if chapter == 0 else "chain" if chapter == 1 else "ice" if chapter == 2 else "chain_ice"
+			"mechanic": "basic" if chapter == 0 else "chain" if chapter == 1 else "ice" if chapter == 2 else "chain_ice",
+			"board_shape": _shape_for_level(chapter, 16)
 		}
 		if chapter == 1:
 			bonus_config["chain_cells"] = CHAIN_SPOTS.slice(0, 4)
@@ -119,6 +121,16 @@ func _build_levels() -> void:
 			bonus_config["chain_target"] = 4
 			bonus_config["ice_target"] = 4
 		LEVELS.append(bonus_config)
+
+
+func _shape_for_level(chapter: int, rank: int) -> String:
+	# Five connected silhouettes rotate through the campaign, with a gentler
+	# introduction in chapter one and more varied combinations later.
+	var shapes: Array[String] = ["square", "diamond", "clipped", "hourglass", "staircase", "islands"]
+	if chapter == 0 and rank <= 2:
+		return "square"
+	var offset := (chapter * 2 + int((rank - 1) / 3)) % shapes.size()
+	return shapes[offset]
 
 
 func get_level(level_number: int) -> Dictionary:
