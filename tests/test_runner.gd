@@ -160,10 +160,10 @@ func _test_gem_rendering() -> void:
 		_check(tile.painter.gem_kind == kind, "gem type %d reaches painter" % kind)
 		_check(tile.painter.gem_color == palette[kind], "gem type %d keeps its assigned colour" % kind)
 		_check(tile.painter._shape_points(kind, Vector2(50, 50), 30.0).size() >= 5, "gem type %d has a drawable shape" % kind)
-	tile.set_gem_visual(0, palette[0], false)
 	for special in range(1, 7):
 		tile.set_gem_visual(2, palette[2], true, special)
 		_check(tile.painter.special_type == special, "special gem type %d reaches its dedicated painter" % special)
+	tile.set_gem_visual(0, palette[0], false)
 	_check(not tile.painter.show_gem, "hidden-gem state is respected")
 	tile.queue_free()
 	await process_frame
