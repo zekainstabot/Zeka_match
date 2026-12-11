@@ -223,7 +223,7 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			continue
 		_tile_visual_cache[i] = visual_key
 		_tile_visual_update_count += 1
-		if not active:
+		if not active or game.cells[i] < 0:
 			tile.text = ""
 			tile.set_gem_visual(0, Color.TRANSPARENT, false)
 			var empty_style := StyleBoxFlat.new()
@@ -231,6 +231,7 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			tile.add_theme_stylebox_override("normal", empty_style)
 			tile.add_theme_stylebox_override("hover", empty_style)
 			tile.add_theme_stylebox_override("pressed", empty_style)
+			tile.disabled = true
 			continue
 		var kind: int = game.cells[i]
 		var special: int = game.special_types[i]
