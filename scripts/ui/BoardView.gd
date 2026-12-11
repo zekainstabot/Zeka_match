@@ -186,8 +186,10 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			continue
 		var kind: int = game.cells[i]
 		var special: int = game.special_types[i]
-		var symbol := SYMBOLS[kind]
-		tile.set_gem_visual(kind, TILE_COLORS[kind], false)
+		var symbol := ""
+		# Draw the actual coloured gem with GemTile.GemPainter.
+		# Passing false here hid every gem, leaving only unreliable font glyphs.
+		tile.set_gem_visual(kind, TILE_COLORS[kind], true)
 		var gem_text_color := TILE_COLORS[kind].lightened(0.30)
 		tile.add_theme_color_override("font_color", gem_text_color)
 		tile.add_theme_color_override("font_hover_color", Color.WHITE)
