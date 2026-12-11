@@ -386,15 +386,9 @@ func _resolve_all_matches(preferred_special_cell: int = -1) -> void:
 		_clear_cells_and_apply_gravity(clear_lookup, matched_cells)
 		matches = _find_matches()
 
-	# Only check for dead-board shuffling after the entire cascade has settled.
-	# Keep empty cells empty; do not reshuffle a board while gravity gaps remain.
-	var has_empty_cells := false
-	for index in range(cells.size()):
-		if is_cell_active(index) and cells[index] < 0:
-			has_empty_cells = true
-			break
-	if not has_empty_cells and not has_possible_moves():
-		shuffle_board()
+	# Do not auto-shuffle the whole board after a clear: untouched columns
+	# must remain exactly as they were. The player can use the shuffle action
+	# explicitly if no moves remain.
 
 
 func _find_special_creation(matches: Array, preferred_cell: int) -> Dictionary:
@@ -590,12 +584,14 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 						cells[current_index] = -1
 						special_types[current_index] = SPECIAL_NONE
 					write_row -= 1
-			# Empty spaces stay empty: no new gems are spawned from above.
-			while write_row >= segment_top:
-				var empty_index := write_row * WIDTH + col
-				cells[empty_index] = -1
-				special_types[empty_index] = SPECIAL_NONE
-				write_row -= 1
+			# Refill only the empty cells at the top of this affected column.
+			# Existing gems have already fallen down in their original order.
+			for fill_row in range(segment_top, write_row + 1):
+				var refill_index := fill_row * WIDTH + col
+				cells[refill_index] = randi_range(0, KIND_COUNT - 1)
+				while _would_match_at(refill_index):
+					cells[refill_index] = randi_range(0, KIND_COUNT - 1)
+				special_types[refill_index] = SPECIAL_NONE
 	for index in range(cells.size()):
 		if not is_cell_active(index):
 			cells[index] = -1
