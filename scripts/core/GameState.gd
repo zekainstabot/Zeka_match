@@ -384,6 +384,11 @@ func _resolve_all_matches(preferred_special_cell: int = -1) -> void:
 		_clear_cells_and_apply_gravity(clear_lookup, matched_cells)
 		matches = _find_matches()
 
+	# Only check for dead-board shuffling after the entire cascade has settled.
+	# Checking inside gravity can reshuffle distant gems between cascade steps.
+	if not has_possible_moves():
+		shuffle_board()
+
 
 func _find_special_creation(matches: Array, preferred_cell: int) -> Dictionary:
 	var lookup: Dictionary = {}
@@ -576,9 +581,6 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 		if not is_cell_active(index):
 			cells[index] = -1
 			special_types[index] = SPECIAL_NONE
-
-	if not has_possible_moves():
-		shuffle_board()
 
 
 func _swap_specials(first: int, second: int) -> void:
