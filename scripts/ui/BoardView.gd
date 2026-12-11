@@ -137,7 +137,7 @@ func _on_tile_pressed(index: int) -> void:
 			_finish_level(true)
 	else:
 		message_changed.emit("این جابه‌جایی ترکیبی نمی‌سازد یا یکی از مهره‌ها قفل است.")
-	_refresh_board(true)
+	_refresh_board(true, _pending_swap)
 	if game.moves_left == 0 and not level_finished_sent:
 		_finish_level(game.is_objective_complete(target_score))
 
@@ -263,8 +263,8 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 
 func _finish_board_animation() -> void:
 	_is_animating = false
-	for tile in tile_buttons:
-		tile.disabled = false
+	for i in range(tile_buttons.size()):
+		tile_buttons[i].disabled = not game.is_cell_active(i)
 
 
 func _finish_level(won: bool) -> void:
