@@ -6,6 +6,7 @@ signal message_changed(message: String)
 signal level_finished(won: bool, final_score: int)
 
 const GameState = preload("res://scripts/core/GameState.gd")
+const GemTile = preload("res://scripts/ui/GemTile.gd")
 const SYMBOLS: Array[String] = ["◆", "●", "▲", "■", "✦"]
 const TILE_COLORS: Array[Color] = [
 	Color("#f36b91"),
@@ -51,7 +52,7 @@ func _build_board() -> void:
 	grid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(grid)
 	for i in range(GameState.WIDTH * GameState.HEIGHT):
-		var tile := Button.new()
+		var tile := GemTile.new()
 		tile.custom_minimum_size = Vector2(0, 58)
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -156,8 +157,10 @@ func _refresh_board(animated: bool = false) -> void:
 		var tile: Button = tile_buttons[i]
 		tile.disabled = _is_animating
 		var kind: int = game.cells[i]
-		var symbol := SYMBOLS[kind]
-		match game.special_types[i]:
+		var special: int = game.special_types[i]
+		var symbol := ""
+		tile.set_gem_visual(kind, TILE_COLORS[kind], special == GameState.SPECIAL_NONE)
+		match special:
 			GameState.SPECIAL_ROCKET_H:
 				symbol = "🚀↔"
 			GameState.SPECIAL_ROCKET_V:
