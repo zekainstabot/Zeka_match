@@ -387,8 +387,13 @@ func _resolve_all_matches(preferred_special_cell: int = -1) -> void:
 		matches = _find_matches()
 
 	# Only check for dead-board shuffling after the entire cascade has settled.
-	# Checking inside gravity can reshuffle distant gems between cascade steps.
-	if not has_possible_moves():
+	# Keep empty cells empty; do not reshuffle a board while gravity gaps remain.
+	var has_empty_cells := false
+	for index in range(cells.size()):
+		if is_cell_active(index) and cells[index] < 0:
+			has_empty_cells = true
+			break
+	if not has_empty_cells and not has_possible_moves():
 		shuffle_board()
 
 
