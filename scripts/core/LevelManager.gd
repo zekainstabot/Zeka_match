@@ -37,26 +37,21 @@ func _difficulty_for_rank(rank: int) -> String:
 
 func _build_levels() -> void:
 	LEVELS.clear()
-	var easy_goals: Array[int] = [350, 430, 520, 620, 740]
-	var medium_goals: Array[int] = [850, 980, 1120, 1280]
-	var hard_goals: Array[int] = [1450, 1650, 1880]
-	var very_hard_goals: Array[int] = [2150, 2450]
-	var extreme_goals: Array[int] = [2850]
+	var color_targets_by_rank: Array[int] = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
 	var easy_moves: Array[int] = [25, 25, 24, 24, 23]
 	var medium_moves: Array[int] = [22, 22, 21, 21]
 	var hard_moves: Array[int] = [20, 19, 19]
 	var very_hard_moves: Array[int] = [18, 17]
 	var extreme_moves: Array[int] = [16]
-	var goals_by_rank: Array[int] = easy_goals + medium_goals + hard_goals + very_hard_goals + extreme_goals
 	var moves_by_rank: Array[int] = easy_moves + medium_moves + hard_moves + very_hard_moves + extreme_moves
 
 	for chapter in range(CHAPTER_COUNT):
 		for rank in range(1, 16):
 			var number: int = chapter * CHAPTER_SIZE + rank
 			var difficulty := _difficulty_for_rank(rank)
-			var chapter_multiplier: float = 1.0 + float(chapter) * 0.28
 			var config: Dictionary = {
-				"goal": int(round(float(goals_by_rank[rank - 1]) * chapter_multiplier)),
+				"goal_color": (number * 3 + chapter) % 5,
+				"goal_color_count": maxi(5, color_targets_by_rank[rank - 1] + chapter - (1 if chapter >= 2 else 0)),
 				"moves": maxi(10, moves_by_rank[rank - 1] - chapter),
 				"coins": 80 + number * 5,
 				"difficulty": difficulty,
@@ -98,7 +93,8 @@ func _build_levels() -> void:
 
 		var bonus_number: int = (chapter + 1) * CHAPTER_SIZE
 		var bonus_config: Dictionary = {
-			"goal": int(round(1800.0 * (1.0 + float(chapter) * 0.35))),
+			"goal_color": (bonus_number * 3 + chapter) % 5,
+			"goal_color_count": 12 + chapter * 2,
 			"moves": 24 - chapter,
 			"coins": 500 + chapter * 150,
 			"difficulty": "جایزه",
