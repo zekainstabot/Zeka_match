@@ -48,6 +48,21 @@ func _test_game_state() -> void:
 	_check(not game.is_adjacent(0, 8), "diagonal cells are not adjacent")
 	_check(not game.is_adjacent(-1, 0), "negative cell index is rejected")
 
+	# A five-gem diagonal X must resolve as the dedicated Zeka Guardian.
+	var x_game = GameState.new()
+	x_game.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			x_game.cells[row * GameState.WIDTH + col] = (row * 2 + col) % GameState.KIND_COUNT
+	var x_center := 3 * GameState.WIDTH + 3
+	for x_index in [x_center, 2 * GameState.WIDTH + 2, 2 * GameState.WIDTH + 4, 4 * GameState.WIDTH + 2, 4 * GameState.WIDTH + 4]:
+		x_game.cells[x_index] = 2
+	var x_matches: Array = x_game._find_matches()
+	var x_creation: Dictionary = x_game._find_special_creation(x_matches, -1)
+	_check(x_matches.size() == 5, "five same-colour gems in an X are detected as one pattern")
+	_check(int(x_creation.get("type", 0)) == GameState.SPECIAL_ZEKA_GUARDIAN, "X pattern creates the unique Zeka Guardian")
+	_check(int(x_creation.get("cell", -1)) == x_center, "Zeka Guardian is created at the X centre")
+
 	var hint: Array[int] = game.find_hint_move()
 	var moves_before: int = game.moves_left
 	var accepted: bool = game.try_swap(hint[0], hint[1])
@@ -120,6 +135,9 @@ func _test_gem_rendering() -> void:
 		_check(tile.painter.gem_color == palette[kind], "gem type %d keeps its assigned colour" % kind)
 		_check(tile.painter._shape_points(kind, Vector2(50, 50), 30.0).size() >= 5, "gem type %d has a drawable shape" % kind)
 	tile.set_gem_visual(0, palette[0], false)
+	for special in range(1, 7):
+		tile.set_gem_visual(2, palette[2], true, special)
+		_check(tile.painter.special_type == special, "special gem type %d reaches its dedicated painter" % special)
 	_check(not tile.painter.show_gem, "hidden-gem state is respected")
 	tile.queue_free()
 	await process_frame
