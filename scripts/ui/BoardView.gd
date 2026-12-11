@@ -35,6 +35,7 @@ var _previous_ice: Array[int] = []
 var _tile_visual_cache: Array[String] = []
 var _tile_visual_update_count: int = 0
 var _animate_all_tiles: bool = false
+var _previous_shuffle_count: int = 0
 
 
 func configure_level(number: int, config: Dictionary) -> void:
@@ -126,7 +127,8 @@ func _on_tile_pressed(index: int) -> void:
 			message_changed.emit("این هدف قابل انتخاب نیست.")
 		if game.is_objective_complete(target_score):
 			_finish_level(true)
-		_refresh_board(action_succeeded)
+		_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
+		_refresh_board(action_succeeded or _animate_all_tiles)
 		if game.moves_left == 0 and not level_finished_sent:
 			_finish_level(game.is_objective_complete(target_score))
 		return
@@ -150,7 +152,8 @@ func _on_tile_pressed(index: int) -> void:
 			_finish_level(true)
 	else:
 		message_changed.emit("این جابه‌جایی ترکیبی نمی‌سازد یا یکی از مهره‌ها قفل است.")
-	_refresh_board(move_succeeded, _pending_swap)
+	_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
+	_refresh_board(move_succeeded or _animate_all_tiles, _pending_swap)
 	if game.moves_left == 0 and not level_finished_sent:
 		_finish_level(game.is_objective_complete(target_score))
 
@@ -192,6 +195,7 @@ func _capture_board_state() -> void:
 	_previous_specials = game.special_types.duplicate()
 	_previous_chains = game.chain_layers.duplicate()
 	_previous_ice = game.ice_layers.duplicate()
+	_previous_shuffle_count = game.shuffle_count
 
 
 func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
