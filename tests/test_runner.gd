@@ -48,6 +48,32 @@ func _test_game_state() -> void:
 	_check(not game.is_adjacent(0, 8), "diagonal cells are not adjacent")
 	_check(not game.is_adjacent(-1, 0), "negative cell index is rejected")
 
+	# Swipe direction maps to exactly one orthogonal neighbour.
+	var swipe_view = BoardView.new()
+	_check(swipe_view._get_swipe_target(10, Vector2(80, 4)) == 11, "right swipe targets the right neighbour")
+	_check(swipe_view._get_swipe_target(10, Vector2(-80, 3)) == 9, "left swipe targets the left neighbour")
+	_check(swipe_view._get_swipe_target(10, Vector2(2, 80)) == 17, "down swipe targets the lower neighbour")
+	_check(swipe_view._get_swipe_target(10, Vector2(1, -80)) == 3, "up swipe targets the upper neighbour")
+	_check(swipe_view._get_swipe_target(10, Vector2(8, 6)) == -1, "short swipe is ignored")
+	swipe_view.free()
+
+	# An invalid swap must leave the logical board and move count unchanged.
+	var invalid_swap_game = GameState.new()
+	invalid_swap_game.start_new_game(20, {"board_shape": "square"})
+	var invalid_pair: Array[int] = []
+	for first in range(GameState.WIDTH * GameState.HEIGHT):
+		for second in range(GameState.WIDTH * GameState.HEIGHT):
+			if invalid_swap_game.is_adjacent(first, second) and not invalid_swap_game.is_cell_locked(first) and not invalid_swap_game.is_cell_locked(second):
+				var snapshot: Array[int] = invalid_swap_game.cells.duplicate()
+				if not invalid_swap_game.try_swap(first, second):
+					invalid_pair = [first, second]
+					_check(invalid_swap_game.cells == snapshot, "unsuccessful swap restores both gems to their original cells")
+					_check(invalid_swap_game.moves_left == 20, "unsuccessful swap does not consume a move")
+					break
+		if not invalid_pair.is_empty():
+			break
+	_check(not invalid_pair.is_empty(), "test board provides at least one rejected adjacent swap")
+
 	# A five-gem diagonal X must resolve as the dedicated Zeka Guardian.
 	var x_game = GameState.new()
 	x_game.start_new_game(20, {"board_shape": "square"})
