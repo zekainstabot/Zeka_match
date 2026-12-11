@@ -197,7 +197,10 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 	for i in range(tile_buttons.size()):
 		var tile: Button = tile_buttons[i]
 		var active: bool = game.is_cell_active(i)
-		var disabled_now: bool = _is_animating or not active
+		# Input is already blocked by _on_tile_pressed while animating.
+		# Keep active buttons enabled so Godot does not apply the disabled
+		# theme state to their gem visuals during the fall animation.
+		var disabled_now: bool = not active
 		if tile.disabled != disabled_now:
 			tile.disabled = disabled_now
 		var visual_key := "inactive"
