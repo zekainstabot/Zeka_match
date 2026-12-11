@@ -79,22 +79,7 @@ jobs:
           printf '%s' "$GODOT_VERSION.stable" > android/.build_version
           touch android/build/.gdignore
 
-      - name: Export installable debug APK
-        shell: bash
-        run: |
-          godot --headless --path . --export-debug "Android APK" build/ZekaMatch-debug.apk
-          test -s build/ZekaMatch-debug.apk
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: ZekaMatch-debug-apk
-          path: build/ZekaMatch-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Prepare private release signing key (optional)
-        id: release_signing
+      - name: Prepare private release signing key
         shell: bash
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
@@ -102,28 +87,25 @@ jobs:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$RELEASE_KEYSTORE_BASE64" ] || [ -z "$RELEASE_KEYSTORE_USER" ] || [ -z "$RELEASE_KEYSTORE_PASSWORD" ]; then
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "Release AAB skipped: protected signing secrets are not configured."
-            exit 0
+            echo "Release APK signing secrets are missing."
+            exit 1
           fi
           echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/zekamatch-release.keystore"
+          test -s "$RUNNER_TEMP/zekamatch-release.keystore"
           echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/zekamatch-release.keystore" >> "$GITHUB_ENV"
           echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$RELEASE_KEYSTORE_USER" >> "$GITHUB_ENV"
           echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$RELEASE_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "configured=true" >> "$GITHUB_OUTPUT"
 
-      - name: Export signed Google Play AAB
-        if: steps.release_signing.outputs.configured == 'true'
+      - name: Export signed release APK
         shell: bash
         run: |
-          godot --headless --path . --export-release "Google Play AAB" build/ZekaMatch-release.aab
-          test -s build/ZekaMatch-release.aab
+          godot --headless --path . --export-release "Android APK" build/ZekaMatch-release.apk
+          test -s build/ZekaMatch-release.apk
 
-      - name: Upload signed Google Play AAB
-        if: steps.release_signing.outputs.configured == 'true'
+      - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: ZekaMatch-release-aab
-          path: build/ZekaMatch-release.aab
+          name: ZekaMatch-release-apk
+          path: build/ZekaMatch-release.apk
           if-no-files-found: error
           retention-days: 14
