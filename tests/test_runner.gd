@@ -76,13 +76,14 @@ func _test_game_state() -> void:
 			if gravity_game.cells[row * GameState.WIDTH + col] != untouched_columns[col][row]:
 				unrelated_columns_unchanged = false
 	_check(unrelated_columns_unchanged, "clearing rightmost column never changes gems in unrelated columns")
-	var expected_right_column: Array[int] = [-1, 1, 3, 0, 4, 1, 3]
-	var right_column_matches := true
-	for row in range(GameState.HEIGHT):
-		if gravity_game.cells[row * GameState.WIDTH + 6] != expected_right_column[row]:
-			right_column_matches = false
-	_check(right_column_matches, "cleared cell leaves a top gap and only existing gems fall down")
-	_check(gravity_game.cells[6] == -1, "no replacement gem is spawned at the top of a cleared column")
+	var expected_right_column: Array[int] = [1, 3, 0, 4, 1, 3]
+	var existing_gems_fell_in_order := true
+	for row in range(1, GameState.HEIGHT):
+		if gravity_game.cells[row * GameState.WIDTH + 6] != expected_right_column[row - 1]:
+			existing_gems_fell_in_order = false
+	_check(existing_gems_fell_in_order, "existing gems fall down in their original order within the cleared column")
+	_check(gravity_game.cells[6] >= 0 and gravity_game.cells[6] < GameState.KIND_COUNT, "a new gem enters only at the top of the cleared column")
+	_check(gravity_game._find_matches().is_empty(), "column refill avoids creating an automatic match")
 
 
 	var shaped = GameState.new()
