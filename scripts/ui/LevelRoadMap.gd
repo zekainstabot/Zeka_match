@@ -51,14 +51,14 @@ func _build_nodes() -> void:
 		button.size = NODE_SIZE
 		button.focus_mode = Control.FOCUS_NONE
 		button.add_theme_font_size_override("font_size", 15)
-		var stars := level_manager.get_stars(number)
+		var completed := level_manager.is_completed(number)
 		var unlocked := level_manager.is_unlocked(number)
 		var fill := Color("#35415f")
 		var border := Color("#65708e")
-		if stars > 0:
+		if completed:
 			fill = Color("#d99b37")
 			border = Color("#ffe39a")
-			button.text = "%s\n★%s" % [number, stars]
+			button.text = "✓\\n%s" % number
 		elif unlocked:
 			fill = Color("#28a887")
 			border = Color("#a0ffe0")
