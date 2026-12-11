@@ -268,16 +268,17 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			if not changed:
 				continue
 			var tile: Button = tile_buttons[i]
-			tile.pivot_offset = tile.size * 0.5
-			# Keep unaffected tiles visible and in place; only changed cells pop in.
-			tile.scale = Vector2(0.78, 0.78)
-			tile.modulate.a = 0.72
+			var destination: Vector2 = tile.position
+			# Keep every gem fully opaque; fading the whole board looked like a screen flash.
+			# Only changed gems fall in from just above their destination.
+			tile.modulate = Color.WHITE
+			tile.scale = Vector2.ONE
 			var row: int = int(i / GameState.WIDTH)
 			var column: int = i % GameState.WIDTH
-			var delay: float = float(row) * 0.008 + float(column) * 0.003
-			var duration: float = 0.22 if swap_pair.has(i) else 0.26
-			tween.tween_property(tile, "scale", Vector2.ONE, duration).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			tween.tween_property(tile, "modulate:a", 1.0, 0.20).set_delay(delay)
+			var delay: float = float(column) * 0.025 + float(row) * 0.004
+			var duration: float = 0.30 if swap_pair.has(i) else 0.34
+			tile.position = destination + Vector2(0.0, -tile.size.y * 0.85)
+			tween.tween_property(tile, "position", destination, duration).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			animated_count += 1
 		_previous_cells.clear()
 		_previous_specials.clear()
