@@ -28,6 +28,10 @@ var level_config: Dictionary = {}
 var level_finished_sent: bool = false
 var _is_animating: bool = false
 var _pending_swap: Array[int] = []
+var _previous_cells: Array[int] = []
+var _previous_specials: Array[int] = []
+var _previous_chains: Array[int] = []
+var _previous_ice: Array[int] = []
 
 
 func configure_level(number: int, config: Dictionary) -> void:
@@ -104,18 +108,22 @@ func _on_tile_pressed(index: int) -> void:
 	if game.special_types[selected_index] == GameState.SPECIAL_PROPELLER and selected_index != index:
 		var propeller_index := selected_index
 		selected_index = -1
+		_capture_board_state()
+		var action_succeeded := false
 		if game.is_adjacent(propeller_index, index) and game.special_types[index] > GameState.SPECIAL_NONE:
 			if game.try_swap(propeller_index, index):
+				action_succeeded = true
 				message_changed.emit("ترکیب ویژه فعال شد!")
 				_emit_stats()
 		elif game.activate_propeller(propeller_index, index):
+			action_succeeded = true
 			message_changed.emit("فرفره به هدف پرواز کرد!")
 			_emit_stats()
 		else:
 			message_changed.emit("این هدف قابل انتخاب نیست.")
 		if game.is_objective_complete(target_score):
 			_finish_level(true)
-		_refresh_board(true)
+		_refresh_board(action_succeeded)
 		if game.moves_left == 0 and not level_finished_sent:
 			_finish_level(game.is_objective_complete(target_score))
 		return
@@ -129,7 +137,9 @@ func _on_tile_pressed(index: int) -> void:
 		return
 	var first: int = selected_index
 	selected_index = -1
-	if game.try_swap(first, index):
+	_capture_board_state()
+	var move_succeeded := game.try_swap(first, index)
+	if move_succeeded:
 		message_changed.emit("ترکیب موفق! زنجیر و یخ پاک‌شده: %s / %s" % [game.chains_cleared, game.ice_cleared])
 		_pending_swap = [first, index]
 		_emit_stats()
@@ -137,7 +147,7 @@ func _on_tile_pressed(index: int) -> void:
 			_finish_level(true)
 	else:
 		message_changed.emit("این جابه‌جایی ترکیبی نمی‌سازد یا یکی از مهره‌ها قفل است.")
-	_refresh_board(true, _pending_swap)
+	_refresh_board(move_succeeded, _pending_swap)
 	if game.moves_left == 0 and not level_finished_sent:
 		_finish_level(game.is_objective_complete(target_score))
 
@@ -167,6 +177,13 @@ func shuffle_board() -> void:
 
 func _emit_stats() -> void:
 	stats_changed.emit(game.score, game.moves_left, game.best_score, game.chains_cleared, game.ice_cleared)
+
+
+func _capture_board_state() -> void:
+	_previous_cells = game.cells.duplicate()
+	_previous_specials = game.special_types.duplicate()
+	_previous_chains = game.chain_layers.duplicate()
+	_previous_ice = game.ice_layers.duplicate()
 
 
 func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
@@ -238,29 +255,39 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 		tile.add_theme_stylebox_override("pressed", hover_style)
 	if animated:
 		var tween := create_tween().set_parallel(true)
-		var destinations: Array[Vector2] = []
-		for tile in tile_buttons:
-			destinations.append(tile.position)
+		var animated_count := 0
 		for i in range(tile_buttons.size()):
+			if not game.is_cell_active(i):
+				continue
+			var changed := _previous_cells.size() == tile_buttons.size() and (
+				_previous_cells[i] != game.cells[i]
+				or _previous_specials[i] != game.special_types[i]
+				or _previous_chains[i] != game.chain_layers[i]
+				or _previous_ice[i] != game.ice_layers[i]
+			)
+			if not changed:
+				continue
 			var tile: Button = tile_buttons[i]
-			var destination: Vector2 = destinations[i]
+			tile.pivot_offset = tile.size * 0.5
+			# Keep unaffected tiles visible and in place; only changed cells pop in.
+			tile.scale = Vector2(0.78, 0.78)
+			tile.modulate.a = 0.72
 			var row: int = int(i / GameState.WIDTH)
 			var column: int = i % GameState.WIDTH
-			tile.pivot_offset = tile.size * 0.5
-			if swap_pair.size() == 2 and (i == swap_pair[0] or i == swap_pair[1]):
-				var other_index: int = swap_pair[1] if i == swap_pair[0] else swap_pair[0]
-				tile.position = destinations[other_index]
-			else:
-				var fall_distance: float = float(row + 1) * (tile.size.y + 6.0)
-				tile.position = destination + Vector2(0, -fall_distance)
-			tile.scale = Vector2(0.88, 0.88)
-			tile.modulate.a = 0.45
-			var delay: float = float(row) * 0.012 + float(column) * 0.004
-			tween.tween_property(tile, "position", destination, 0.30).set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tween.tween_property(tile, "scale", Vector2.ONE, 0.26).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			tween.tween_property(tile, "modulate:a", 1.0, 0.22).set_delay(delay)
-		_pending_swap.clear()
-		tween.finished.connect(_finish_board_animation)
+			var delay: float = float(row) * 0.008 + float(column) * 0.003
+			var duration: float = 0.22 if swap_pair.has(i) else 0.26
+			tween.tween_property(tile, "scale", Vector2.ONE, duration).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tween.tween_property(tile, "modulate:a", 1.0, 0.20).set_delay(delay)
+			animated_count += 1
+		_previous_cells.clear()
+		_previous_specials.clear()
+		_previous_chains.clear()
+		_previous_ice.clear()
+		if animated_count > 0:
+			tween.finished.connect(_finish_board_animation)
+		else:
+			tween.kill()
+			_finish_board_animation()
 
 
 func _finish_board_animation() -> void:
