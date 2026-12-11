@@ -81,7 +81,13 @@ func _start_current_level() -> void:
 
 
 func _objective_text(config: Dictionary, chains: int = 0, ice: int = 0) -> String:
-	var parts: Array[String] = ["هدف امتیاز: %s" % config.get("goal", 0)]
+	var color_kind := clampi(int(config.get("goal_color", 0)), 0, 4)
+	var color_symbols: Array[String] = ["◆", "●", "▲", "■", "✦"]
+	var color_count := int(config.get("goal_color_count", 8))
+	var current_color_count := 0
+	if is_instance_valid(board) and board.game.cleared_by_color.size() > color_kind:
+		current_color_count = board.game.cleared_by_color[color_kind]
+	var parts: Array[String] = ["حذف مهره %s: %s/%s" % [color_symbols[color_kind], current_color_count, color_count]]
 	var chain_target := int(config.get("chain_target", 0))
 	var ice_target := int(config.get("ice_target", 0))
 	if chain_target > 0:
@@ -101,7 +107,7 @@ func _mechanic_tip(config: Dictionary) -> String:
 		return "آموزش یخ: مهره‌ای را که زیر یخ است در یک ترکیب قرار بده تا یخ پاک شود."
 	if mechanic == "chain_ice":
 		return "مرحلهٔ ترکیبی: هم زنجیرها را باز کن و هم مهره‌های یخی را پاک کن."
-	return "سه مهرهٔ یکسان را ردیف کن و به هدف امتیاز برس."
+	return "مهره‌های مشخص‌شده را به تعداد هدف حذف کن و مرحله را تمام کن."
 
 
 func _start_level(number: int) -> void:
