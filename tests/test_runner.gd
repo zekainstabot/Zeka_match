@@ -100,6 +100,32 @@ func _test_game_state() -> void:
 	_check(gravity_game.cells[6] >= 0 and gravity_game.cells[6] < GameState.KIND_COUNT, "a new gem enters only at the top of the cleared column")
 	_check(gravity_game._find_matches().is_empty(), "column refill avoids creating an automatic match")
 
+	# Two removals in one column must pull every surviving gem down in order.
+	var multi_game = GameState.new()
+	multi_game.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			multi_game.cells[row * GameState.WIDTH + col] = (row * 2 + col) % GameState.KIND_COUNT
+	multi_game.special_types.fill(GameState.SPECIAL_NONE)
+	var untouched_before: Array[int] = []
+	for row in range(GameState.HEIGHT):
+		untouched_before.append(multi_game.cells[row * GameState.WIDTH + 4])
+	multi_game.special_types[6 * GameState.WIDTH + 5] = GameState.SPECIAL_BOMB
+	multi_game._clear_cells_and_apply_gravity({1 * GameState.WIDTH + 5: true, 4 * GameState.WIDTH + 5: true}, [])
+	var expected_survivors: Array[int] = [0, 4, 1, 0, 2]
+	var multi_fall_order_ok := true
+	for offset in range(expected_survivors.size()):
+		var row := offset + 2
+		if multi_game.cells[row * GameState.WIDTH + 5] != expected_survivors[offset]:
+			multi_fall_order_ok = false
+	_check(multi_fall_order_ok, "multiple cleared spaces pull all remaining gems down in order")
+	_check(multi_game.special_types[6 * GameState.WIDTH + 5] == GameState.SPECIAL_BOMB, "falling special gems keep their special type")
+	var untouched_multi_ok := true
+	for row in range(GameState.HEIGHT):
+		if multi_game.cells[row * GameState.WIDTH + 4] != untouched_before[row]:
+			untouched_multi_ok = false
+	_check(untouched_multi_ok, "a column with no cleared gems remains byte-for-byte unchanged")
+
 
 	var shaped = GameState.new()
 	shaped.start_new_game(20, {"board_shape": "diamond"})
