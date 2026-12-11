@@ -26,6 +26,7 @@ var ice_target: int = 0
 var score: int = 0
 var best_score: int = 0
 var moves_left: int = STARTING_MOVES
+var shuffle_count: int = 0
 
 
 func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictionary = {}) -> void:
@@ -248,6 +249,7 @@ func has_possible_moves() -> bool:
 
 
 func shuffle_board() -> void:
+	shuffle_count += 1
 	var original: Array[int] = cells.duplicate()
 	var original_specials: Array[int] = special_types.duplicate()
 	for attempt in range(250):
