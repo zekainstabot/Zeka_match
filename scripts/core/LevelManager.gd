@@ -147,22 +147,20 @@ func is_unlocked(level_number: int) -> bool:
 	return level_number >= 1 and level_number <= unlocked_level
 
 
-func get_stars(level_number: int) -> int:
-	return int(completed_levels.get(str(level_number), 0))
+func is_completed(level_number: int) -> bool:
+	var saved_value = completed_levels.get(str(level_number), false)
+	if saved_value is bool:
+		return saved_value
+	return int(saved_value) > 0
 
 
-func complete_level(level_number: int, score: int) -> Dictionary:
+func complete_level(level_number: int, _score: int = 0) -> Dictionary:
 	if level_number < 1 or level_number > LEVELS.size():
 		return {}
 	var config: Dictionary = get_level(level_number)
-	var stars := 1
-	if score >= int(config.goal) * 1.5:
-		stars = 3
-	elif score >= int(config.goal) * 1.2:
-		stars = 2
 	var key := str(level_number)
-	var first_completion: bool = not completed_levels.has(key)
-	completed_levels[key] = maxi(stars, get_stars(level_number))
+	var first_completion: bool = not is_completed(level_number)
+	completed_levels[key] = true
 	var coin_reward: int = 0
 	var zeka_reward: int = 0
 	if first_completion:
@@ -173,7 +171,7 @@ func complete_level(level_number: int, score: int) -> Dictionary:
 	if level_number == unlocked_level and unlocked_level < LEVELS.size():
 		unlocked_level += 1
 	save_progress()
-	return {"stars": stars, "coins": coin_reward, "zeka_coins": zeka_reward, "first_completion": first_completion, "is_bonus": bool(config.get("is_bonus", false))}
+	return {"coins": coin_reward, "zeka_coins": zeka_reward, "first_completion": first_completion, "is_bonus": bool(config.get("is_bonus", false))}
 
 
 func _migrate_old_progress(cfg: ConfigFile) -> void:
