@@ -202,12 +202,18 @@ func _refresh_board(animated: bool = false) -> void:
 		var tween := create_tween().set_parallel(true)
 		for i in range(tile_buttons.size()):
 			var tile: Button = tile_buttons[i]
+			var destination: Vector2 = tile.position
+			var row: int = int(i / GameState.WIDTH)
+			var column: int = i % GameState.WIDTH
+			var fall_distance: float = float(row + 1) * (tile.size.y + 6.0)
 			tile.pivot_offset = tile.size * 0.5
-			tile.scale = Vector2(0.78, 0.78)
-			tile.modulate.a = 0.55
-			var delay := float(i % GameState.WIDTH) * 0.012
-			tween.tween_property(tile, "scale", Vector2.ONE, 0.20).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			tween.tween_property(tile, "modulate:a", 1.0, 0.16).set_delay(delay)
+			tile.position = destination + Vector2(0, -fall_distance)
+			tile.scale = Vector2(0.88, 0.88)
+			tile.modulate.a = 0.45
+			var delay: float = float(row) * 0.025 + float(column) * 0.008
+			tween.tween_property(tile, "position", destination, 0.28).set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tween.tween_property(tile, "scale", Vector2.ONE, 0.24).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tween.tween_property(tile, "modulate:a", 1.0, 0.20).set_delay(delay)
 		tween.finished.connect(_finish_board_animation)
 
 
