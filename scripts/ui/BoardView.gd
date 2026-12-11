@@ -238,23 +238,14 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 		var symbol := ""
 		# Draw the actual coloured gem with GemTile.GemPainter.
 		# Passing false here hid every gem, leaving only unreliable font glyphs.
-		tile.set_gem_visual(kind, TILE_COLORS[kind], true)
+		tile.set_gem_visual(kind, TILE_COLORS[kind], true, special)
 		var gem_text_color := TILE_COLORS[kind].lightened(0.30)
 		tile.add_theme_color_override("font_color", gem_text_color)
 		tile.add_theme_color_override("font_hover_color", Color.WHITE)
 		tile.add_theme_color_override("font_pressed_color", Color.WHITE)
 		tile.add_theme_font_size_override("font_size", 34)
-		match special:
-			GameState.SPECIAL_ROCKET_H:
-				symbol = "🚀↔"
-			GameState.SPECIAL_ROCKET_V:
-				symbol = "🚀↕"
-			GameState.SPECIAL_RAINBOW:
-				symbol = "🌈"
-			GameState.SPECIAL_BOMB:
-				symbol = "💣"
-			GameState.SPECIAL_PROPELLER:
-				symbol = "🌀"
+		# Special gems are drawn as unique vector emblems by GemPainter.
+
 		if game.is_cell_locked(i):
 			symbol = "⛓ " + symbol
 		if game.ice_layers[i] > 0:
