@@ -84,10 +84,14 @@ var painter: GemPainter
 func _ready() -> void:
 	painter = GemPainter.new()
 	painter.name = "GemPainter"
-	painter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	painter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	painter.focus_mode = Control.FOCUS_NONE
+	# Add the painter first: anchors are calculated relative to its actual
+	# parent. Setting FULL_RECT before add_child can leave viewport-sized
+	# offsets, causing the gem drawing to sit outside the tile.
 	add_child(painter)
+	painter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	painter.z_index = 1
 
 func set_gem_visual(kind: int, color: Color, visible_gem: bool) -> void:
 	if is_instance_valid(painter):
