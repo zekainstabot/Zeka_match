@@ -2,6 +2,7 @@ extends Control
 
 const BoardView = preload("res://scripts/ui/BoardView.gd")
 const LevelManager = preload("res://scripts/core/LevelManager.gd")
+const LevelRoadMap = preload("res://scripts/ui/LevelRoadMap.gd")
 
 var levels: ZekaLevelManager
 var layout: VBoxContainer
@@ -76,27 +77,23 @@ func _show_map() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	layout.add_child(scroll)
-	var stage_grid := GridContainer.new()
-	stage_grid.columns = 4
-	stage_grid.add_theme_constant_override("h_separation", 9)
-	stage_grid.add_theme_constant_override("v_separation", 9)
-	stage_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(stage_grid)
-	for number in range(1, levels.get_level_count() + 1):
-		var stage_button := Button.new()
-		var stars := levels.get_stars(number)
-		var stage_config: Dictionary = levels.get_level(number)
-		var stage_mark := "🎁 جایزه" if bool(stage_config.get("is_bonus", false)) else str(stage_config.get("difficulty", "آسان"))
-		stage_button.text = "%s\n%s%s" % [number, stage_mark, " ★".repeat(stars)]
-		stage_button.custom_minimum_size = Vector2(0, 76)
-		stage_button.add_theme_font_size_override("font_size", 13)
-		stage_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		stage_button.disabled = not levels.is_unlocked(number)
-		if levels.is_unlocked(number):
-			stage_button.pressed.connect(_start_level.bind(number))
-		stage_grid.add_child(stage_button)
+	var road_map := LevelRoadMap.new()
+	road_map.configure(levels)
+	road_map.level_selected.connect(_start_level)
+	scroll.add_child(road_map)
+	call_deferred("_center_unlocked_stage", scroll)
+
 	layout.add_child(_make_button("ادامه بازی - مرحله %s" % levels.unlocked_level, _start_level.bind(levels.unlocked_level)))
+
+
+func _center_unlocked_stage(scroll: ScrollContainer) -> void:
+	if not is_instance_valid(scroll):
+		return
+	var current_y := 1840.0 - 82.0 - float(levels.unlocked_level - 1) * 26.4
+	var desired := int(current_y - scroll.size.y * 0.5)
+	scroll.scroll_vertical = clampi(desired, 0, maxi(0, 1840 - int(scroll.size.y)))
 
 
 func _objective_text(config: Dictionary, chains: int = 0, ice: int = 0) -> String:
