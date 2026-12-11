@@ -3,11 +3,12 @@ name: Android builds
 on:
   push:
     branches: [main, master]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   android:
@@ -32,6 +33,10 @@ jobs:
           grep -Fq "config/version=\"$VERSION\"" project.godot
           grep -Fq "version/name=\"$VERSION\"" export_presets.cfg
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          if [[ "$GITHUB_REF" == refs/tags/* ]] && [[ "$GITHUB_REF_NAME" != "v$VERSION" ]]; then
+            echo "Git tag $GITHUB_REF_NAME does not match VERSION $VERSION."
+            exit 1
+          fi
           echo "Building Zeka Match $VERSION"
 
       - name: Install Android SDK packages and configure Java
@@ -156,3 +161,14 @@ jobs:
             build/ZekaMatch-v*-release.apk.sha256
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish GitHub release for version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Zeka Match v${{ env.VERSION }}
+          tag_name: ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            build/ZekaMatch-v*-release.apk
+            build/ZekaMatch-v*-release.apk.sha256
