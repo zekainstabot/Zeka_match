@@ -36,7 +36,7 @@ The project targets Android API 36 and has a minimum Android API level of 24. Th
 
 ## Automatic APK builds
 
-GitHub Actions runs the Android build workflow after pushes to `main`. Open the repository's Actions tab, select the latest **Android builds** run, and download the version-labelled release APK artifact when the run succeeds.
+GitHub Actions runs the Android build workflow after pushes to `main`. A matching `v*` Git tag also builds the APK and publishes a GitHub Release with the APK and SHA-256 checksum. Open the repository's Releases page for published versions, or the Actions tab for test-build artifacts.
 
 The signed APK artifact is for testing and controlled distribution. A public store release still requires the release checklist and store review.
 
