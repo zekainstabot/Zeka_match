@@ -32,6 +32,8 @@ var _previous_cells: Array[int] = []
 var _previous_specials: Array[int] = []
 var _previous_chains: Array[int] = []
 var _previous_ice: Array[int] = []
+var _tile_visual_cache: Array[String] = []
+var _tile_visual_update_count: int = 0
 
 
 func configure_level(number: int, config: Dictionary) -> void:
@@ -189,10 +191,26 @@ func _capture_board_state() -> void:
 func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 	if animated:
 		_is_animating = true
+	if _tile_visual_cache.size() != tile_buttons.size():
+		_tile_visual_cache.resize(tile_buttons.size())
+		_tile_visual_cache.fill("")
 	for i in range(tile_buttons.size()):
 		var tile: Button = tile_buttons[i]
-		tile.disabled = _is_animating or not game.is_cell_active(i)
-		if not game.is_cell_active(i):
+		var active: bool = game.is_cell_active(i)
+		var disabled_now: bool = _is_animating or not active
+		if tile.disabled != disabled_now:
+			tile.disabled = disabled_now
+		var visual_key := "inactive"
+		if active:
+			visual_key = "%s|%s|%s|%s|%s|%s" % [
+				game.cells[i], game.special_types[i], game.chain_layers[i],
+				game.ice_layers[i], int(i == selected_index), int(hint_pair.has(i))
+			]
+		if _tile_visual_cache[i] == visual_key:
+			continue
+		_tile_visual_cache[i] = visual_key
+		_tile_visual_update_count += 1
+		if not active:
 			tile.text = ""
 			tile.set_gem_visual(0, Color.TRANSPARENT, false)
 			var empty_style := StyleBoxFlat.new()
