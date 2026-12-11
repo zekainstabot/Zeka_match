@@ -36,6 +36,9 @@ var _tile_visual_cache: Array[String] = []
 var _tile_visual_update_count: int = 0
 var _animate_all_tiles: bool = false
 var _previous_shuffle_count: int = 0
+var _drag_start_index: int = -1
+var _drag_start_position: Vector2 = Vector2.ZERO
+var _suppress_next_pressed: bool = false
 
 
 func configure_level(number: int, config: Dictionary) -> void:
@@ -67,6 +70,7 @@ func _build_board() -> void:
 		tile.add_theme_color_override("font_pressed_color", Color.WHITE)
 		tile.focus_mode = Control.FOCUS_NONE
 		tile.pressed.connect(_on_tile_pressed.bind(i))
+		tile.gui_input.connect(_on_tile_gui_input.bind(i))
 		grid.add_child(tile)
 		tile_buttons.append(tile)
 	call_deferred("_layout_tiles")
@@ -92,7 +96,102 @@ func _layout_tiles() -> void:
 		tile.size = Vector2(cell_size, cell_size)
 
 
+func _on_tile_gui_input(event: InputEvent, index: int) -> void:
+	if level_finished_sent or game.moves_left <= 0 or _is_animating:
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_drag_start_index = index
+			_drag_start_position = event.position
+		elif _drag_start_index == index:
+			var delta: Vector2 = event.position - _drag_start_position
+			_finish_drag_input(index, delta)
+	elif event is InputEventScreenTouch:
+		if event.pressed:
+			_drag_start_index = index
+			_drag_start_position = event.position
+		elif _drag_start_index == index:
+			var delta: Vector2 = event.position - _drag_start_position
+			_finish_drag_input(index, delta)
+	elif event is InputEventScreenDrag and _drag_start_index == index:
+		var delta: Vector2 = event.position - _drag_start_position
+		if delta.length() >= 24.0:
+			_finish_drag_input(index, delta)
+
+
+func _finish_drag_input(released_index: int, delta: Vector2) -> void:
+	var start_index := _drag_start_index
+	_drag_start_index = -1
+	if start_index < 0 or delta.length() < 24.0:
+		return
+	var target_index := _get_swipe_target(start_index, delta)
+	if target_index < 0 or not game.is_adjacent(start_index, target_index):
+		return
+	_suppress_next_pressed = true
+	_perform_drag_swap(start_index, target_index)
+
+
+func _get_swipe_target(start_index: int, delta: Vector2) -> int:
+	if start_index < 0 or start_index >= GameState.WIDTH * GameState.HEIGHT:
+		return -1
+	if absf(delta.x) >= absf(delta.y):
+		if absf(delta.x) < 24.0:
+			return -1
+		return start_index + (1 if delta.x > 0.0 else -1)
+	if absf(delta.y) < 24.0:
+		return -1
+	return start_index + (GameState.WIDTH if delta.y > 0.0 else -GameState.WIDTH)
+
+
+func _perform_drag_swap(first: int, second: int) -> void:
+	if level_finished_sent or game.moves_left <= 0 or _is_animating:
+		return
+	if not game.is_adjacent(first, second) or game.is_cell_locked(first) or game.is_cell_locked(second):
+		return
+	selected_index = -1
+	hint_pair.clear()
+	_capture_board_state()
+	var move_succeeded := game.try_swap(first, second)
+	if move_succeeded:
+		message_changed.emit("ترکیب موفق! زنجیر و یخ پاک‌شده: %s / %s" % [game.chains_cleared, game.ice_cleared])
+		_pending_swap = [first, second]
+		_emit_stats()
+		if game.is_objective_complete(target_score):
+			_finish_level(true)
+	else:
+		message_changed.emit("ترکیبی ساخته نشد؛ مهره‌ها به جای قبلی برگشتند.")
+	_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
+	if move_succeeded:
+		_refresh_board(true, _pending_swap)
+	else:
+		_refresh_board(false)
+		_animate_rejected_swap(first, second)
+	if game.moves_left == 0 and not level_finished_sent:
+		_finish_level(game.is_objective_complete(target_score))
+
+
+func _animate_rejected_swap(first: int, second: int) -> void:
+	if first < 0 or second < 0 or first >= tile_buttons.size() or second >= tile_buttons.size():
+		return
+	_is_animating = true
+	var first_tile := tile_buttons[first]
+	var second_tile := tile_buttons[second]
+	var first_home := first_tile.position
+	var second_home := second_tile.position
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(first_tile, "position", second_home, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(second_tile, "position", first_home, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.chain().set_parallel(true)
+	tween.tween_property(first_tile, "position", first_home, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(second_tile, "position", second_home, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.finished.connect(_finish_board_animation)
+
+
 func _on_tile_pressed(index: int) -> void:
+	if _suppress_next_pressed:
+		_suppress_next_pressed = false
+		return
 	if level_finished_sent or game.moves_left <= 0 or _is_animating:
 		return
 	if game.is_cell_locked(index):
@@ -300,7 +399,11 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			var column: int = i % GameState.WIDTH
 			var delay: float = float(column) * 0.025 + float(row) * 0.004
 			var duration: float = 0.30 if swap_pair.has(i) else 0.34
-			tile.position = destination + Vector2(0.0, -tile.size.y * 0.85)
+			if swap_pair.has(i):
+				var other_index: int = swap_pair[1] if i == swap_pair[0] else swap_pair[0]
+				tile.position = tile_buttons[other_index].position
+			else:
+				tile.position = destination + Vector2(0.0, -tile.size.y * 0.85)
 			tween.tween_property(tile, "position", destination, duration).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			animated_count += 1
 		_previous_cells.clear()
