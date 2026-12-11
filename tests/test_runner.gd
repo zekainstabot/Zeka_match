@@ -53,10 +53,10 @@ func _test_game_state() -> void:
 	x_game.start_new_game(20, {"board_shape": "square"})
 	for row in range(GameState.HEIGHT):
 		for col in range(GameState.WIDTH):
-			x_game.cells[row * GameState.WIDTH + col] = (row * 2 + col) % GameState.KIND_COUNT
+			x_game.cells[row * GameState.WIDTH + col] = (row + col) % GameState.KIND_COUNT
 	var x_center := 3 * GameState.WIDTH + 3
 	for x_index in [x_center, 2 * GameState.WIDTH + 2, 2 * GameState.WIDTH + 4, 4 * GameState.WIDTH + 2, 4 * GameState.WIDTH + 4]:
-		x_game.cells[x_index] = 2
+		x_game.cells[x_index] = 1
 	var x_matches: Array = x_game._find_matches()
 	var x_creation: Dictionary = x_game._find_special_creation(x_matches, -1)
 	_check(x_matches.size() == 5, "five same-colour gems in an X are detected as one pattern")
