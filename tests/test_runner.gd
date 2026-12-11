@@ -112,6 +112,16 @@ func _test_board_view() -> void:
 	_check(visible_count == 49, "all active square-board gems are marked visible")
 	_check(coloured_count == 49, "all board gems receive non-white colours")
 
+	# A simple selection change must repaint only the selected tile.
+	var updates_before: int = board._tile_visual_update_count
+	board.selected_index = 3
+	board._refresh_board()
+	_check(board._tile_visual_update_count - updates_before == 1, "selecting one gem updates only that tile")
+	updates_before = board._tile_visual_update_count
+	board.selected_index = -1
+	board._refresh_board()
+	_check(board._tile_visual_update_count - updates_before == 1, "clearing selection updates only the previous tile")
+
 	# Regression test: a refill must not flash/fade the whole board.
 	var changed_tile: Button = board.tile_buttons[0]
 	var steady_tile: Button = board.tile_buttons[1]
