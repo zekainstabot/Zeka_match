@@ -49,7 +49,7 @@ func _build_board() -> void:
 	grid = Control.new()
 	grid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(grid)
-	grid.size_changed.connect(_layout_tiles)
+	grid.resized.connect(_layout_tiles)
 	for i in range(GameState.WIDTH * GameState.HEIGHT):
 		var tile := GemTile.new()
 		tile.custom_minimum_size = Vector2.ZERO
