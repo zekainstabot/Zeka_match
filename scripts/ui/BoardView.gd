@@ -259,7 +259,7 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 		for i in range(tile_buttons.size()):
 			if not game.is_cell_active(i):
 				continue
-			var changed := _previous_cells.size() == tile_buttons.size() and (
+			var changed: bool = _previous_cells.size() == tile_buttons.size() and (
 				_previous_cells[i] != game.cells[i]
 				or _previous_specials[i] != game.special_types[i]
 				or _previous_chains[i] != game.chain_layers[i]
