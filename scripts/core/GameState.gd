@@ -579,15 +579,17 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 				var current_index := read_row * WIDTH + col
 				if cells[current_index] != -1:
 					var target_index := write_row * WIDTH + col
-					cells[target_index] = cells[current_index]
-					special_types[target_index] = special_types[current_index]
 					if target_index != current_index:
+						cells[target_index] = cells[current_index]
+						special_types[target_index] = special_types[current_index]
+						cells[current_index] = -1
 						special_types[current_index] = SPECIAL_NONE
 					write_row -= 1
+			# Empty spaces stay empty: no new gems are spawned from above.
 			while write_row >= segment_top:
-				var new_index := write_row * WIDTH + col
-				cells[new_index] = randi_range(0, KIND_COUNT - 1)
-				special_types[new_index] = SPECIAL_NONE
+				var empty_index := write_row * WIDTH + col
+				cells[empty_index] = -1
+				special_types[empty_index] = SPECIAL_NONE
 				write_row -= 1
 	for index in range(cells.size()):
 		if not is_cell_active(index):
