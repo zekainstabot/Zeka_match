@@ -42,7 +42,7 @@ Before public store publication, also complete `STORE_RELEASE_CHECKLIST.md`, tes
 
 ## Git tags and release notes
 
-When a build is approved for distribution, create an annotated Git tag matching the version with a `v` prefix (for example `v0.1.0`). Do not tag an untested build. Release notes should be taken from the matching `CHANGELOG.md` section and include known issues. Keep every published APK/AAB associated with its exact tag, version code, workflow run, and checksum.
+When a build is approved for distribution, create and push an annotated Git tag matching the version with a `v` prefix (for example `v0.1.1`). The Android workflow runs its full test/build pipeline for that tag and publishes a GitHub Release containing the signed APK and SHA-256 checksum. The tag must exactly match `VERSION`; mismatches fail the workflow. Do not tag an untested build. Release notes should be taken from the matching `CHANGELOG.md` section and include known issues. Keep every published APK/AAB associated with its exact tag, version code, workflow run, and checksum.
 
 ## Current baseline
 
