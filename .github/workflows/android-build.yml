@@ -94,6 +94,17 @@ jobs:
           printf '%s' "$GODOT_VERSION.stable" > android/.build_version
           touch android/build/.gdignore
 
+      - name: Run game startup smoke test
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 90s godot --headless --path . --quit-after 180 2>&1 | tee /tmp/godot-runtime-smoke.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/godot-runtime-smoke.log; then
+            echo "Game startup/runtime smoke test failed."
+            exit 1
+          fi
+          echo "Game main scene started and ran for 180 frames without reported script/runtime errors."
+
       - name: Prepare private release signing key
         shell: bash
         env:
