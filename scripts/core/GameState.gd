@@ -253,16 +253,17 @@ func shuffle_board() -> void:
 	for attempt in range(250):
 		cells = original.duplicate()
 		special_types = original_specials.duplicate()
-		var order: Array[int] = []
+		var active_indices: Array[int] = []
 		for index in range(cells.size()):
 			if is_cell_active(index):
-				order.append(index)
-		order.shuffle()
-		for position in range(order.size()):
-			var destination := order[position]
-			var source := position
-			cells[destination] = original[order[source]]
-			special_types[destination] = original_specials[order[source]]
+				active_indices.append(index)
+		var source_order: Array[int] = active_indices.duplicate()
+		source_order.shuffle()
+		for position in range(active_indices.size()):
+			var destination := active_indices[position]
+			var source := source_order[position]
+			cells[destination] = original[source]
+			special_types[destination] = original_specials[source]
 		for index in range(cells.size()):
 			if not is_cell_active(index):
 				cells[index] = -1
