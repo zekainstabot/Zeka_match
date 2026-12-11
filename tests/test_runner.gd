@@ -4,6 +4,7 @@ const GameState = preload("res://scripts/core/GameState.gd")
 const LevelManager = preload("res://scripts/core/LevelManager.gd")
 const GemTile = preload("res://scripts/ui/GemTile.gd")
 const BoardView = preload("res://scripts/ui/BoardView.gd")
+const LevelRoadMap = preload("res://scripts/ui/LevelRoadMap.gd")
 
 var passed := 0
 var failed := 0
@@ -24,6 +25,7 @@ func _run_all() -> void:
 	_test_game_state()
 	await _test_gem_rendering()
 	await _test_board_view()
+	await _test_road_map()
 	print("\nTEST SUMMARY: %d passed, %d failed" % [passed, failed])
 	quit(0 if failed == 0 else 1)
 
@@ -249,4 +251,19 @@ func _test_board_view() -> void:
 	_check(not board.tile_buttons[0].painter.show_gem, "empty gravity cell is rendered without a replacement gem")
 	_check(board.tile_buttons[0].disabled, "empty gravity cell cannot be selected")
 	board.queue_free()
+	await process_frame
+
+
+func _test_road_map() -> void:
+	var manager = LevelManager.new()
+	var road_map = LevelRoadMap.new()
+	road_map.size = Vector2(360, 1840)
+	road_map.configure(manager)
+	root.add_child(road_map)
+	await process_frame
+	_check(road_map.node_buttons.size() == 64, "winding campaign road displays all 64 stages")
+	_check(road_map.node_buttons[0].position.y > road_map.node_buttons[63].position.y, "road begins at the bottom and winds upward")
+	_check(road_map.node_buttons[0].position.distance_to(road_map.node_buttons[15].position) > 40.0, "stage nodes follow a winding path instead of a straight grid")
+	_check(road_map.node_buttons[0].disabled == not manager.is_unlocked(1), "road stage availability matches campaign progress")
+	road_map.queue_free()
 	await process_frame
