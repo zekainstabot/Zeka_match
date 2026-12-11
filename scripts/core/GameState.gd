@@ -613,39 +613,42 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 		if is_cell_active(cleared_index):
 			affected_columns[cleared_index % WIDTH] = true
 
-	# Gravity is resolved independently inside each uninterrupted active segment.
-	# Pieces never fall through a missing cell or jump across a gap.
+	# Resolve gravity only in columns containing at least one cleared cell.
+	# In each active segment, collect survivors from bottom to top, then
+	# write them back bottom-up. This preserves their exact vertical order.
 	for col in range(WIDTH):
 		if not affected_columns.has(col):
 			continue
 		var row := HEIGHT - 1
 		while row >= 0:
+			var segment_bottom := row
 			if not is_cell_active(row * WIDTH + col):
 				row -= 1
 				continue
-			var segment_bottom := row
 			while row >= 0 and is_cell_active(row * WIDTH + col):
 				row -= 1
 			var segment_top := row + 1
-			var write_row := segment_bottom
+			var falling_cells: Array[int] = []
+			var falling_specials: Array[int] = []
 			for read_row in range(segment_bottom, segment_top - 1, -1):
-				var current_index := read_row * WIDTH + col
-				if cells[current_index] != -1:
-					var target_index := write_row * WIDTH + col
-					if target_index != current_index:
-						cells[target_index] = cells[current_index]
-						special_types[target_index] = special_types[current_index]
-						cells[current_index] = -1
-						special_types[current_index] = SPECIAL_NONE
-					write_row -= 1
-			# Refill only the empty cells at the top of this affected column.
-			# Existing gems have already fallen down in their original order.
-			for fill_row in range(segment_top, write_row + 1):
-				var refill_index := fill_row * WIDTH + col
+				var source_index := read_row * WIDTH + col
+				if cells[source_index] >= 0:
+					falling_cells.append(cells[source_index])
+					falling_specials.append(special_types[source_index])
+			var write_row := segment_bottom
+			for piece_index in range(falling_cells.size()):
+				var target_index := write_row * WIDTH + col
+				cells[target_index] = falling_cells[piece_index]
+				special_types[target_index] = falling_specials[piece_index]
+				write_row -= 1
+			# Only the newly exposed spaces at the top receive new gems.
+			while write_row >= segment_top:
+				var refill_index := write_row * WIDTH + col
 				cells[refill_index] = randi_range(0, KIND_COUNT - 1)
 				while _would_match_at(refill_index):
 					cells[refill_index] = randi_range(0, KIND_COUNT - 1)
 				special_types[refill_index] = SPECIAL_NONE
+				write_row -= 1
 	for index in range(cells.size()):
 		if not is_cell_active(index):
 			cells[index] = -1
