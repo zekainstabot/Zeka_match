@@ -34,6 +34,7 @@ var _previous_chains: Array[int] = []
 var _previous_ice: Array[int] = []
 var _tile_visual_cache: Array[String] = []
 var _tile_visual_update_count: int = 0
+var _animate_all_tiles: bool = false
 
 
 func configure_level(number: int, config: Dictionary) -> void:
@@ -160,11 +161,14 @@ func show_hint() -> void:
 	selected_index = -1
 	hint_pair = game.find_hint_move()
 	if hint_pair.is_empty():
+		_capture_board_state()
 		game.shuffle_board()
+		_animate_all_tiles = true
 		message_changed.emit("صفحه دوباره چیده شد؛ حرکت تازه پیدا کن.")
+		_refresh_board(true)
 	else:
 		message_changed.emit("این دو مهره را جابه‌جا کن.")
-	_refresh_board()
+		_refresh_board()
 
 
 func shuffle_board() -> void:
@@ -172,9 +176,11 @@ func shuffle_board() -> void:
 		return
 	selected_index = -1
 	hint_pair.clear()
+	_capture_board_state()
 	game.shuffle_board()
+	_animate_all_tiles = true
 	message_changed.emit("مهره‌ها دوباره چیده شدند.")
-	_refresh_board()
+	_refresh_board(true)
 
 
 func _emit_stats() -> void:
@@ -286,7 +292,7 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 				or _previous_chains[i] != game.chain_layers[i]
 				or _previous_ice[i] != game.ice_layers[i]
 			)
-			if not changed:
+			if not _animate_all_tiles and not changed:
 				continue
 			var tile: Button = tile_buttons[i]
 			var destination: Vector2 = tile.position
@@ -305,6 +311,7 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 		_previous_specials.clear()
 		_previous_chains.clear()
 		_previous_ice.clear()
+		_animate_all_tiles = false
 		if animated_count > 0:
 			tween.finished.connect(_finish_board_animation)
 		else:
