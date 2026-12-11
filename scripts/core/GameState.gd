@@ -28,11 +28,18 @@ var score: int = 0
 var best_score: int = 0
 var moves_left: int = STARTING_MOVES
 var shuffle_count: int = 0
+var goal_color: int = 0
+var goal_color_count: int = 0
+var cleared_by_color: Array[int] = []
 
 
 func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictionary = {}) -> void:
 	randomize()
 	score = 0
+	goal_color = clampi(int(level_config.get("goal_color", 0)), 0, KIND_COUNT - 1)
+	goal_color_count = maxi(1, int(level_config.get("goal_color_count", 8)))
+	cleared_by_color.resize(KIND_COUNT)
+	cleared_by_color.fill(0)
 	moves_left = maxi(1, starting_moves)
 	chains_cleared = 0
 	ice_cleared = 0
@@ -85,8 +92,9 @@ func is_cell_locked(cell_index: int) -> bool:
 	return cell_index >= 0 and cell_index < chain_layers.size() and chain_layers[cell_index] > 0
 
 
-func is_objective_complete(target_score: int) -> bool:
-	return score >= target_score and chains_cleared >= chain_target and ice_cleared >= ice_target
+func is_objective_complete(_target_score: int = 0) -> bool:
+	var color_goal_met := goal_color >= 0 and goal_color < cleared_by_color.size() and cleared_by_color[goal_color] >= goal_color_count
+	return color_goal_met and chains_cleared >= chain_target and ice_cleared >= ice_target
 
 
 func _generate_clean_board() -> void:
@@ -586,8 +594,12 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 
 	var cleared_count := 0
 	for key in clear_lookup.keys():
-		if is_cell_active(int(key)):
+		var clear_index := int(key)
+		if is_cell_active(clear_index) and cells[clear_index] >= 0:
 			cleared_count += 1
+			var cleared_kind := cells[clear_index]
+			if cleared_kind < cleared_by_color.size():
+				cleared_by_color[cleared_kind] += 1
 	score += cleared_count * POINTS_PER_TILE
 	if cleared_count >= 6:
 		score += 180
