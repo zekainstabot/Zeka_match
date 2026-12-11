@@ -1,0 +1,115 @@
+extends SceneTree
+
+const GameState = preload("res://scripts/core/GameState.gd")
+const LevelManager = preload("res://scripts/core/LevelManager.gd")
+const GemTile = preload("res://scripts/ui/GemTile.gd")
+const BoardView = preload("res://scripts/ui/BoardView.gd")
+
+var passed := 0
+var failed := 0
+
+func _initialize() -> void:
+	call_deferred("_run_all")
+
+func _check(condition: bool, label: String) -> void:
+	if condition:
+		passed += 1
+		print("PASS: ", label)
+	else:
+		failed += 1
+		push_error("FAIL: " + label)
+
+func _run_all() -> void:
+	_test_campaign()
+	_test_game_state()
+	await _test_gem_rendering()
+	await _test_board_view()
+	print("\nTEST SUMMARY: %d passed, %d failed" % [passed, failed])
+	quit(0 if failed == 0 else 1)
+
+func _test_campaign() -> void:
+	var manager = LevelManager.new()
+	_check(manager.get_level_count() == 64, "campaign contains 64 stages")
+	_check(manager.get_level(1).get("board_shape", "") == "square", "first stage uses beginner square board")
+	_check(bool(manager.get_level(16).get("is_bonus", false)), "stage 16 is a bonus stage")
+	_check(bool(manager.get_level(32).get("is_bonus", false)), "stage 32 is a bonus stage")
+	_check(bool(manager.get_level(48).get("is_bonus", false)), "stage 48 is a bonus stage")
+	_check(bool(manager.get_level(64).get("is_bonus", false)), "stage 64 is a bonus stage")
+	_check(manager.get_level(65).is_empty(), "out-of-range stage returns empty config")
+
+func _test_game_state() -> void:
+	var game = GameState.new()
+	game.start_new_game(20, {"board_shape": "square"})
+	_check(game.cells.size() == GameState.WIDTH * GameState.HEIGHT, "board has 49 cells")
+	_check(game._find_matches().is_empty(), "new board starts without automatic matches")
+	_check(game.has_possible_moves(), "new board has at least one valid move")
+	_check(game.is_adjacent(0, 1), "horizontal neighbours are adjacent")
+	_check(game.is_adjacent(0, 7), "vertical neighbours are adjacent")
+	_check(not game.is_adjacent(0, 8), "diagonal cells are not adjacent")
+	_check(not game.is_adjacent(-1, 0), "negative cell index is rejected")
+
+	var hint: Array[int] = game.find_hint_move()
+	var moves_before: int = game.moves_left
+	var accepted: bool = game.try_swap(hint[0], hint[1])
+	_check(accepted, "hinted legal swap is accepted")
+	_check(game.moves_left == moves_before - 1, "legal swap consumes exactly one move")
+	_check(game.cells.size() == 49, "board remains full after match and refill")
+
+	var shaped = GameState.new()
+	shaped.start_new_game(20, {"board_shape": "diamond"})
+	var inactive_count := 0
+	for i in range(shaped.active_cells.size()):
+		if not shaped.is_cell_active(i):
+			inactive_count += 1
+			_check(shaped.cells[i] == -1, "inactive diamond cell stays empty")
+	_check(inactive_count > 0, "non-square board silhouette removes cells")
+	_check(shaped._find_matches().is_empty(), "shaped board starts without automatic matches")
+
+func _test_gem_rendering() -> void:
+	var tile = GemTile.new()
+	tile.size = Vector2(100, 100)
+	root.add_child(tile)
+	await process_frame
+	await process_frame
+	_check(is_instance_valid(tile.painter), "gem painter is created when tile enters the tree")
+	_check(tile.painter.size.x > 0.0 and tile.painter.size.y > 0.0, "gem painter receives a non-zero tile rectangle")
+	_check(tile.painter.size == tile.size, "gem painter fills the tile rectangle")
+
+	var palette: Array[Color] = [
+		Color("#f36b91"),
+		Color("#55c9e8"),
+		Color("#ffbd59"),
+		Color("#8b83f6"),
+		Color("#68d6a0")
+	]
+	for kind in range(5):
+		tile.set_gem_visual(kind, palette[kind], true)
+		_check(tile.painter.show_gem, "gem type %d is enabled for drawing" % kind)
+		_check(tile.painter.gem_kind == kind, "gem type %d reaches painter" % kind)
+		_check(tile.painter.gem_color == palette[kind], "gem type %d keeps its assigned colour" % kind)
+		_check(tile.painter._shape_points(kind, Vector2(50, 50), 30.0).size() >= 5, "gem type %d has a drawable shape" % kind)
+	tile.set_gem_visual(0, palette[0], false)
+	_check(not tile.painter.show_gem, "hidden-gem state is respected")
+	tile.queue_free()
+	await process_frame
+
+func _test_board_view() -> void:
+	var board = BoardView.new()
+	board.size = Vector2(350, 420)
+	root.add_child(board)
+	await process_frame
+	await process_frame
+	_check(board.tile_buttons.size() == 49, "board view creates 49 tile controls")
+	var visible_count := 0
+	var coloured_count := 0
+	for tile in board.tile_buttons:
+		if is_instance_valid(tile.painter) and tile.painter.show_gem:
+			visible_count += 1
+			if tile.painter.gem_color != Color.WHITE and tile.painter.gem_color.a > 0.0:
+				coloured_count += 1
+			if tile.painter.size.x <= 0.0 or tile.painter.size.y <= 0.0:
+				_check(false, "each board gem painter has a visible rectangle")
+	_check(visible_count == 49, "all active square-board gems are marked visible")
+	_check(coloured_count == 49, "all board gems receive non-white colours")
+	board.queue_free()
+	await process_frame
