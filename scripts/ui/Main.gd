@@ -218,7 +218,6 @@ func _on_level_finished(won: bool, final_score: int) -> void:
 			reward_text += "   |   بدون جایزهٔ تکراری"
 		layout.add_child(_make_label("مرحله تکمیل شد!\n%s" % reward_text, 19))
 		if current_level < levels.get_level_count():
-			var next_config: Dictionary = levels.get_level(current_level + 1)
 			layout.add_child(_make_button("مرحله بعدی", _start_level.bind(current_level + 1)))
 	else:
 		layout.add_child(_make_label("حرکت‌ها تمام شد!", 23))
