@@ -60,7 +60,7 @@ func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictiona
 
 
 func _shape_cell_is_active(shape: String, row: int, col: int) -> bool:
-	var distance := abs(row - 3) + abs(col - 3)
+	var distance: int = abs(row - 3) + abs(col - 3)
 	match shape:
 		"diamond":
 			return distance <= 5
