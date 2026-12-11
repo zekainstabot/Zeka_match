@@ -305,6 +305,9 @@ func _would_match_at(cell_index: int) -> bool:
 		return true
 	if row >= 1 and col >= 1 and cells[cell_index - 1] == value and cells[cell_index - WIDTH] == value and cells[cell_index - WIDTH - 1] == value:
 		return true
+	# The final cell of a row-major X is its bottom-right diagonal.
+	if row >= 2 and col >= 2 and cells[cell_index - WIDTH - 1] == value and cells[cell_index - 2 * WIDTH - 2] == value and cells[cell_index - 2 * WIDTH] == value and cells[cell_index - 2] == value:
+		return true
 	return false
 
 
