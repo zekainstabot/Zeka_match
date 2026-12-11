@@ -55,6 +55,28 @@ func _test_game_state() -> void:
 	_check(game.moves_left == moves_before - 1, "legal swap consumes exactly one move")
 	_check(game.cells.size() == 49, "board remains full after match and refill")
 
+	# Regression: clearing one column must never alter unrelated columns.
+	var gravity_game = GameState.new()
+	gravity_game.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			gravity_game.cells[row * GameState.WIDTH + col] = (row * 2 + col) % GameState.KIND_COUNT
+	gravity_game.special_types.fill(GameState.SPECIAL_NONE)
+	var untouched_columns: Array = []
+	for col in range(GameState.WIDTH - 1):
+		var column_values: Array[int] = []
+		for row in range(GameState.HEIGHT):
+			column_values.append(gravity_game.cells[row * GameState.WIDTH + col])
+		untouched_columns.append(column_values)
+	var local_clear: Dictionary = {3 * GameState.WIDTH + 6: true}
+	gravity_game._clear_cells_and_apply_gravity(local_clear, [])
+	var unrelated_columns_unchanged := true
+	for col in range(GameState.WIDTH - 1):
+		for row in range(GameState.HEIGHT):
+			if gravity_game.cells[row * GameState.WIDTH + col] != untouched_columns[col][row]:
+				unrelated_columns_unchanged = false
+	_check(unrelated_columns_unchanged, "clearing rightmost column never changes gems in unrelated columns")
+
 	var shaped = GameState.new()
 	shaped.start_new_game(20, {"board_shape": "diamond"})
 	var inactive_count := 0
