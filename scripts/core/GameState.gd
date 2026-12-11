@@ -552,9 +552,19 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 			cells[index] = -1
 			special_types[index] = SPECIAL_NONE
 
+	# Only columns touched by this clear are allowed to run gravity.
+	# This prevents unrelated columns from being compacted or refilled.
+	var affected_columns: Dictionary = {}
+	for key in clear_lookup.keys():
+		var cleared_index := int(key)
+		if is_cell_active(cleared_index):
+			affected_columns[cleared_index % WIDTH] = true
+
 	# Gravity is resolved independently inside each uninterrupted active segment.
 	# Pieces never fall through a missing cell or jump across a gap.
 	for col in range(WIDTH):
+		if not affected_columns.has(col):
+			continue
 		var row := HEIGHT - 1
 		while row >= 0:
 			if not is_cell_active(row * WIDTH + col):
