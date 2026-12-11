@@ -155,7 +155,16 @@ func _refresh_board(animated: bool = false) -> void:
 		_is_animating = true
 	for i in range(tile_buttons.size()):
 		var tile: Button = tile_buttons[i]
-		tile.disabled = _is_animating
+		tile.disabled = _is_animating or not game.is_cell_active(i)
+		if not game.is_cell_active(i):
+			tile.text = ""
+			tile.set_gem_visual(0, Color.TRANSPARENT, false)
+			var empty_style := StyleBoxFlat.new()
+			empty_style.bg_color = Color(0, 0, 0, 0)
+			tile.add_theme_stylebox_override("normal", empty_style)
+			tile.add_theme_stylebox_override("hover", empty_style)
+			tile.add_theme_stylebox_override("pressed", empty_style)
+			continue
 		var kind: int = game.cells[i]
 		var special: int = game.special_types[i]
 		var symbol := ""
