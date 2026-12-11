@@ -1,6 +1,18 @@
 # Zeka Match
 
+**Current version: 0.1.0**  
 A modular, portrait-first Android match-three puzzle game built with **Godot 4.7.2 stable**.
+
+## Version and releases
+
+Zeka Match uses Semantic Versioning with Android version codes:
+
+- **Major** (1.0.0): major redesigns or breaking changes.
+- **Minor** (0.2.0): new player-facing features or substantial content.
+- **Patch** (0.1.1): bug fixes, stability and small improvements.
+- **Pre-release labels** (for example `0.2.0-beta.1`) identify testing builds.
+
+Every published Android build must have a unique, increasing Android version code. The version name and code must be updated together in `VERSION`, `project.godot`, and both Android presets in `export_presets.cfg`. See [docs/VERSIONING.md](docs/VERSIONING.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## Project structure
 
@@ -9,7 +21,7 @@ A modular, portrait-first Android match-three puzzle game built with **Godot 4.7
 - `scripts/ui/BoardView.gd` — touch-friendly board and tile interaction.
 - `scripts/core/GameState.gd` — independent game rules, swaps, matches, gravity, score, and moves.
 - `export_presets.cfg` — Android APK and Google Play AAB presets.
-- `.github/workflows/android-build.yml` — builds a debug APK automatically on pushes to the default branch.
+- `.github/workflows/android-build.yml` — automated Android build and test workflow.
 
 ## Build with Godot
 
@@ -20,13 +32,13 @@ A modular, portrait-first Android match-three puzzle game built with **Godot 4.7
 5. Export the **Android APK** preset for device testing.
 6. For Google Play, configure a private release keystore and export the **Google Play AAB** preset.
 
-The project targets Android API 36 and has a minimum Android API level of 23. The game is offline-first and the initial export presets do not request Internet, location, contacts, camera, microphone, or storage permissions.
+The project targets Android API 36 and has a minimum Android API level of 24. The game is offline-first and the initial export presets do not request Internet, location, contacts, camera, microphone, or storage permissions.
 
 ## Automatic APK builds
 
-GitHub Actions runs the Android build workflow after pushes to `main`. Open the repository's Actions tab, select the latest **Android builds** run, and download the `ZekaMatch-debug-apk` artifact when the run succeeds.
+GitHub Actions runs the Android build workflow after pushes to `main`. Open the repository's Actions tab, select the latest **Android builds** run, and download the version-labelled release APK artifact when the run succeeds.
 
-The debug APK is for installation/testing only. It is not a production store release.
+The signed APK artifact is for testing and controlled distribution. A public store release still requires the release checklist and store review.
 
 ## Store release
 
