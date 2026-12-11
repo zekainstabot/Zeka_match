@@ -82,7 +82,7 @@ func _test_game_state() -> void:
 		if gravity_game.cells[row * GameState.WIDTH + 6] != expected_right_column[row]:
 			right_column_matches = false
 	_check(right_column_matches, "cleared cell leaves a top gap and only existing gems fall down")
-	_check(gravity_game.cells[6] == 1, "no replacement gem is spawned at the top of a cleared column")
+	_check(gravity_game.cells[6] == -1, "no replacement gem is spawned at the top of a cleared column")
 
 
 	var shaped = GameState.new()
