@@ -34,8 +34,8 @@ func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictiona
 	moves_left = maxi(1, starting_moves)
 	chains_cleared = 0
 	ice_cleared = 0
-	chain_target = int(level_config.get("chain_target", 0))
-	ice_target = int(level_config.get("ice_target", 0))
+	chain_target = 0
+	ice_target = 0
 	active_cells.resize(WIDTH * HEIGHT)
 	for row in range(HEIGHT):
 		for col in range(WIDTH):
@@ -49,9 +49,11 @@ func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictiona
 	for cell_index in level_config.get("chain_cells", []):
 		if int(cell_index) >= 0 and int(cell_index) < chain_layers.size() and active_cells[int(cell_index)]:
 			chain_layers[int(cell_index)] = 1
+			chain_target += 1
 	for cell_index in level_config.get("ice_cells", []):
 		if int(cell_index) >= 0 and int(cell_index) < ice_layers.size() and active_cells[int(cell_index)]:
 			ice_layers[int(cell_index)] = 1
+			ice_target += 1
 	_load_best_score()
 	_generate_clean_board()
 
@@ -256,20 +258,22 @@ func shuffle_board() -> void:
 			if is_cell_active(index):
 				order.append(index)
 		order.shuffle()
-		var shuffled_cells: Array[int] = []
-		var shuffled_specials: Array[int] = []
-		for index in order:
-			shuffled_cells.append(original[index])
-			shuffled_specials.append(original_specials[index])
-		cells = shuffled_cells
-		special_types = shuffled_specials
+		for position in range(order.size()):
+			var destination := order[position]
+			var source := position
+			cells[destination] = original[order[source]]
+			special_types[destination] = original_specials[order[source]]
+		for index in range(cells.size()):
+			if not is_cell_active(index):
+				cells[index] = -1
+				special_types[index] = SPECIAL_NONE
 		if _find_matches().is_empty() and has_possible_moves():
 			return
 	_generate_clean_board()
 
 
 func _is_valid_match_swap(first: int, second: int) -> bool:
-	if is_cell_locked(first) or is_cell_locked(second):
+	if not is_adjacent(first, second) or is_cell_locked(first) or is_cell_locked(second):
 		return false
 	if special_types[first] > SPECIAL_NONE or special_types[second] > SPECIAL_NONE:
 		return true
