@@ -62,6 +62,11 @@ jobs:
           unzip -q /tmp/godot-templates.tpz -d /tmp/godot-templates
           cp /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable/"
 
+      - name: Run headless game tests
+        shell: bash
+        run: |
+          godot --headless --path . --script res://tests/test_runner.gd
+
       - name: Import project and install Android Gradle template
         shell: bash
         run: |
