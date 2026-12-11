@@ -21,6 +21,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Read and validate release version
+        shell: bash
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "VERSION must follow semantic version format."
+            exit 1
+          fi
+          grep -Fq "config/version=\"$VERSION\"" project.godot
+          grep -Fq "version/name=\"$VERSION\"" export_presets.cfg
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Building Zeka Match $VERSION"
+
       - name: Install Android SDK packages and configure Java
         shell: bash
         run: |
@@ -89,8 +102,6 @@ jobs:
             unzip -q "$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable/android_source.zip" -d android/build
           fi
           test -n "$(find android/build -maxdepth 2 -type f -print -quit)"
-          # The direct ZIP fallback installs sources but not Godot's version marker.
-          # Godot checks this marker in the parent folder before starting Gradle.
           printf '%s' "$GODOT_VERSION.stable" > android/.build_version
           touch android/build/.gdignore
 
@@ -125,19 +136,23 @@ jobs:
       - name: Export signed release APK
         shell: bash
         run: |
-          godot --headless --path . --export-release "Android APK" build/ZekaMatch-release.apk
-          test -s build/ZekaMatch-release.apk
+          APK="build/ZekaMatch-v${VERSION}-release.apk"
+          godot --headless --path . --export-release "Android APK" "$APK"
+          test -s "$APK"
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
 
       - name: Verify APK signature and calculate checksum
         shell: bash
         run: |
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs build/ZekaMatch-release.apk
-          sha256sum build/ZekaMatch-release.apk | tee build/ZekaMatch-release.apk.sha256
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK_PATH"
+          sha256sum "$APK_PATH" | tee "$APK_PATH.sha256"
 
-      - name: Upload signed release APK
+      - name: Upload versioned release APK
         uses: actions/upload-artifact@v4
         with:
-          name: ZekaMatch-release-apk
-          path: build/ZekaMatch-release.apk
+          name: ZekaMatch-v${{ env.VERSION }}-release
+          path: |
+            build/ZekaMatch-v*-release.apk
+            build/ZekaMatch-v*-release.apk.sha256
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
