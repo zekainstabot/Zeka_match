@@ -53,7 +53,7 @@ func _test_game_state() -> void:
 	var accepted: bool = game.try_swap(hint[0], hint[1])
 	_check(accepted, "hinted legal swap is accepted")
 	_check(game.moves_left == moves_before - 1, "legal swap consumes exactly one move")
-	_check(game.cells.size() == 49, "board remains full after match and refill")
+	_check(game.cells.size() == 49, "board keeps its fixed cell array after a match")
 
 	# Regression: clearing one column must never alter unrelated columns.
 	var gravity_game = GameState.new()
@@ -76,6 +76,14 @@ func _test_game_state() -> void:
 			if gravity_game.cells[row * GameState.WIDTH + col] != untouched_columns[col][row]:
 				unrelated_columns_unchanged = false
 	_check(unrelated_columns_unchanged, "clearing rightmost column never changes gems in unrelated columns")
+	var expected_right_column: Array[int] = [-1, 1, 3, 0, 4, 1, 3]
+	var right_column_matches := true
+	for row in range(GameState.HEIGHT):
+		if gravity_game.cells[row * GameState.WIDTH + 6] != expected_right_column[row]:
+			right_column_matches = false
+	_check(right_column_matches, "cleared cell leaves a top gap and only existing gems fall down")
+	_check(gravity_game.cells[6] == 1, "no replacement gem is spawned at the top of a cleared column")
+
 
 	var shaped = GameState.new()
 	shaped.start_new_game(20, {"board_shape": "diamond"})
