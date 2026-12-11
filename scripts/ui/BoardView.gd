@@ -327,7 +327,7 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 func _finish_board_animation() -> void:
 	_is_animating = false
 	for i in range(tile_buttons.size()):
-		tile_buttons[i].disabled = not game.is_cell_active(i)
+		tile_buttons[i].disabled = not game.is_cell_active(i) or game.cells[i] < 0
 
 
 func _finish_level(won: bool) -> void:
