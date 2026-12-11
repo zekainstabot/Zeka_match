@@ -12,6 +12,7 @@ const SPECIAL_ROCKET_V: int = 2
 const SPECIAL_RAINBOW: int = 3
 const SPECIAL_BOMB: int = 4
 const SPECIAL_PROPELLER: int = 5
+const SPECIAL_ZEKA_GUARDIAN: int = 6
 const SAVE_PATH: String = "user://zeka_match.cfg"
 
 var cells: Array[int] = []
@@ -337,6 +338,23 @@ func _find_matches() -> Array:
 				for match_row in range(row, end_row):
 					found[match_row * WIDTH + col] = true
 			row = end_row
+	# A five-gem diagonal X is the Zeka Guardian pattern.
+	for row in range(1, HEIGHT - 1):
+		for col in range(1, WIDTH - 1):
+			var center := row * WIDTH + col
+			var kind := cells[center]
+			if kind < 0:
+				continue
+			var x_cells: Array[int] = [center, (row - 1) * WIDTH + col - 1, (row - 1) * WIDTH + col + 1, (row + 1) * WIDTH + col - 1, (row + 1) * WIDTH + col + 1]
+			var valid_x := true
+			for x_index in x_cells:
+				if not is_cell_active(x_index) or cells[x_index] != kind:
+					valid_x = false
+					break
+			if valid_x:
+				for x_index in x_cells:
+					found[x_index] = true
+
 	# A same-colour 2x2 square is a valid four-tile match.
 	for row in range(HEIGHT - 1):
 		for col in range(WIDTH - 1):
@@ -428,6 +446,9 @@ func _find_special_creation(matches: Array, preferred_cell: int) -> Dictionary:
 			vertical += 1
 			r += 1
 
+		# Five same-colour gems in an X create the Zeka Guardian.
+		if _is_part_of_same_colour_x(index, kind):
+			return {"cell": index, "type": SPECIAL_ZEKA_GUARDIAN}
 		# A 2x2 square creates the flying propeller booster.
 		if _is_part_of_same_colour_square(index, kind):
 			return {"cell": index, "type": SPECIAL_PROPELLER}
@@ -441,6 +462,18 @@ func _find_special_creation(matches: Array, preferred_cell: int) -> Dictionary:
 		if vertical >= 4:
 			return {"cell": index, "type": SPECIAL_ROCKET_V}
 	return {}
+
+
+func _is_part_of_same_colour_x(index: int, kind: int) -> bool:
+	var row := int(index / WIDTH)
+	var col := index % WIDTH
+	if row <= 0 or row >= HEIGHT - 1 or col <= 0 or col >= WIDTH - 1:
+		return false
+	var positions: Array[int] = [index, (row - 1) * WIDTH + col - 1, (row - 1) * WIDTH + col + 1, (row + 1) * WIDTH + col - 1, (row + 1) * WIDTH + col + 1]
+	for position in positions:
+		if not is_cell_active(position) or cells[position] != kind:
+			return false
+	return true
 
 
 func _is_part_of_same_colour_square(index: int, kind: int) -> bool:
@@ -495,6 +528,24 @@ func _expand_special_effects(clear_lookup: Dictionary, rainbow_kind: int) -> voi
 			for row in range(maxi(0, target_row - 1), mini(HEIGHT, target_row + 2)):
 				for col in range(maxi(0, target_col - 1), mini(WIDTH, target_col + 2)):
 					_add_clear_cell(clear_lookup, queue, row * WIDTH + col)
+		elif special_type == SPECIAL_ZEKA_GUARDIAN:
+			var obstacle_targets: Array[int] = []
+			for cell_index in range(cells.size()):
+				if is_cell_active(cell_index) and (chain_layers[cell_index] > 0 or ice_layers[cell_index] > 0):
+					obstacle_targets.append(cell_index)
+					if obstacle_targets.size() == 3:
+						break
+			if not obstacle_targets.is_empty():
+				for target_index in obstacle_targets:
+					_add_clear_cell(clear_lookup, queue, target_index)
+			else:
+				var targets: Array[int] = []
+				for cell_index in range(cells.size()):
+					if is_cell_active(cell_index) and cell_index != index:
+						targets.append(cell_index)
+				targets.shuffle()
+				for target_number in range(mini(3, targets.size())):
+					_add_clear_cell(clear_lookup, queue, targets[target_number])
 
 
 func _add_clear_cell(clear_lookup: Dictionary, queue: Array[int], index: int) -> void:
