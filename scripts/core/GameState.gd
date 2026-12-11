@@ -15,6 +15,7 @@ const SPECIAL_PROPELLER: int = 5
 const SAVE_PATH: String = "user://zeka_match.cfg"
 
 var cells: Array[int] = []
+var active_cells: Array[bool] = []
 var chain_layers: Array[int] = []
 var ice_layers: Array[int] = []
 var special_types: Array[int] = []
@@ -35,6 +36,10 @@ func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictiona
 	ice_cleared = 0
 	chain_target = int(level_config.get("chain_target", 0))
 	ice_target = int(level_config.get("ice_target", 0))
+	active_cells.resize(WIDTH * HEIGHT)
+	for row in range(HEIGHT):
+		for col in range(WIDTH):
+			active_cells[row * WIDTH + col] = _shape_cell_is_active(str(level_config.get("board_shape", "square")), row, col)
 	chain_layers.resize(WIDTH * HEIGHT)
 	ice_layers.resize(WIDTH * HEIGHT)
 	chain_layers.fill(0)
@@ -42,14 +47,35 @@ func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictiona
 	special_types.resize(WIDTH * HEIGHT)
 	special_types.fill(SPECIAL_NONE)
 	for cell_index in level_config.get("chain_cells", []):
-		if int(cell_index) >= 0 and int(cell_index) < chain_layers.size():
+		if int(cell_index) >= 0 and int(cell_index) < chain_layers.size() and active_cells[int(cell_index)]:
 			chain_layers[int(cell_index)] = 1
 	for cell_index in level_config.get("ice_cells", []):
-		if int(cell_index) >= 0 and int(cell_index) < ice_layers.size():
+		if int(cell_index) >= 0 and int(cell_index) < ice_layers.size() and active_cells[int(cell_index)]:
 			ice_layers[int(cell_index)] = 1
 	_load_best_score()
 	_generate_clean_board()
 
+
+
+func _shape_cell_is_active(shape: String, row: int, col: int) -> bool:
+	var distance := abs(row - 3) + abs(col - 3)
+	match shape:
+		"diamond":
+			return distance <= 5
+		"clipped":
+			return not ((row <= 1 or row >= 5) and (col <= 1 or col >= 5))
+		"hourglass":
+			var half_width := 1 if row == 0 or row == 6 else 2 if row == 1 or row == 5 else 3
+			return abs(col - 3) <= half_width
+		"staircase":
+			return not ((row <= 2 and col >= 5) or (row >= 4 and col <= 1))
+		"islands":
+			return not ((row <= 1 and (col <= 1 or col >= 5)) or (row >= 5 and (col <= 1 or col >= 5)))
+		_:
+			return true
+
+func is_cell_active(cell_index: int) -> bool:
+	return cell_index >= 0 and cell_index < active_cells.size() and active_cells[cell_index]
 
 func is_cell_locked(cell_index: int) -> bool:
 	return cell_index >= 0 and cell_index < chain_layers.size() and chain_layers[cell_index] > 0
@@ -67,6 +93,9 @@ func _generate_clean_board() -> void:
 	for row in range(HEIGHT):
 		for col in range(WIDTH):
 			var cell_index: int = row * WIDTH + col
+			if not active_cells[cell_index]:
+				cells[cell_index] = -1
+				continue
 			cells[cell_index] = randi_range(0, KIND_COUNT - 1)
 			while _would_match_at(cell_index):
 				cells[cell_index] = randi_range(0, KIND_COUNT - 1)
@@ -75,7 +104,7 @@ func _generate_clean_board() -> void:
 
 
 func is_adjacent(first: int, second: int) -> bool:
-	if first < 0 or second < 0 or first >= cells.size() or second >= cells.size():
+	if first < 0 or second < 0 or first >= cells.size() or second >= cells.size() or not is_cell_active(first) or not is_cell_active(second):
 		return false
 	var first_row: int = int(first / WIDTH)
 	var second_row: int = int(second / WIDTH)
@@ -107,11 +136,11 @@ func try_swap(first: int, second: int) -> bool:
 
 
 func activate_propeller(propeller_cell: int, target_cell: int = -1) -> bool:
-	if moves_left <= 0 or propeller_cell < 0 or propeller_cell >= cells.size():
+	if moves_left <= 0 or propeller_cell < 0 or propeller_cell >= cells.size() or not is_cell_active(propeller_cell):
 		return false
 	if special_types[propeller_cell] != SPECIAL_PROPELLER:
 		return false
-	if target_cell < 0 or target_cell >= cells.size():
+	if target_cell < 0 or target_cell >= cells.size() or not is_cell_active(target_cell):
 		target_cell = _random_target_cell(propeller_cell)
 	moves_left -= 1
 	var clear_lookup: Dictionary = {}
@@ -192,7 +221,7 @@ func _resolve_special_swap(first: int, second: int, first_type: int, second_type
 func _random_target_cell(exclude_cell: int) -> int:
 	var candidates: Array[int] = []
 	for index in range(cells.size()):
-		if index != exclude_cell and not is_cell_locked(index):
+		if index != exclude_cell and is_cell_active(index) and not is_cell_locked(index):
 			candidates.append(index)
 	if candidates.is_empty():
 		return exclude_cell
@@ -201,6 +230,8 @@ func _random_target_cell(exclude_cell: int) -> int:
 
 func find_hint_move() -> Array[int]:
 	for index in range(cells.size()):
+		if not is_cell_active(index):
+			continue
 		var right: int = index + 1
 		if index % WIDTH < WIDTH - 1 and _is_valid_match_swap(index, right):
 			return [index, right]
@@ -222,7 +253,8 @@ func shuffle_board() -> void:
 		special_types = original_specials.duplicate()
 		var order: Array[int] = []
 		for index in range(cells.size()):
-			order.append(index)
+			if is_cell_active(index):
+				order.append(index)
 		order.shuffle()
 		var shuffled_cells: Array[int] = []
 		var shuffled_specials: Array[int] = []
@@ -257,6 +289,8 @@ func _would_match_at(cell_index: int) -> bool:
 	var row: int = int(cell_index / WIDTH)
 	var col: int = cell_index % WIDTH
 	var value: int = cells[cell_index]
+	if value < 0:
+		return false
 	if col >= 2 and cells[cell_index - 1] == value and cells[cell_index - 2] == value:
 		return true
 	if row >= 2 and cells[cell_index - WIDTH] == value and cells[cell_index - 2 * WIDTH] == value:
@@ -272,6 +306,9 @@ func _find_matches() -> Array:
 		var col: int = 0
 		while col < WIDTH:
 			var value: int = cells[row * WIDTH + col]
+			if value < 0:
+				col += 1
+				continue
 			var end_col: int = col + 1
 			while end_col < WIDTH and cells[row * WIDTH + end_col] == value:
 				end_col += 1
@@ -283,6 +320,9 @@ func _find_matches() -> Array:
 		var row: int = 0
 		while row < HEIGHT:
 			var value: int = cells[row * WIDTH + col]
+			if value < 0:
+				row += 1
+				continue
 			var end_row: int = row + 1
 			while end_row < HEIGHT and cells[end_row * WIDTH + col] == value:
 				end_row += 1
@@ -297,6 +337,8 @@ func _find_matches() -> Array:
 			var top_right := top_left + 1
 			var bottom_left := top_left + WIDTH
 			var bottom_right := bottom_left + 1
+			if not is_cell_active(top_left) or not is_cell_active(top_right) or not is_cell_active(bottom_left) or not is_cell_active(bottom_right):
+				continue
 			var square_kind := cells[top_left]
 			if cells[top_right] == square_kind and cells[bottom_left] == square_kind and cells[bottom_right] == square_kind:
 				found[top_left] = true
@@ -307,7 +349,7 @@ func _find_matches() -> Array:
 
 
 func _hit_chain(cell_index: int, hit_this_cascade: Dictionary) -> void:
-	if cell_index < 0 or cell_index >= chain_layers.size():
+	if cell_index < 0 or cell_index >= chain_layers.size() or not is_cell_active(cell_index):
 		return
 	if chain_layers[cell_index] <= 0 or hit_this_cascade.has(cell_index):
 		return
@@ -445,6 +487,8 @@ func _expand_special_effects(clear_lookup: Dictionary, rainbow_kind: int) -> voi
 
 
 func _add_clear_cell(clear_lookup: Dictionary, queue: Array[int], index: int) -> void:
+	if not is_cell_active(index):
+		return
 	if not clear_lookup.has(index):
 		clear_lookup[index] = true
 	if special_types[index] > SPECIAL_NONE and not queue.has(index):
@@ -468,12 +512,17 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 
 	for key in clear_lookup.keys():
 		var index := int(key)
+		if not is_cell_active(index):
+			continue
 		if ice_layers[index] > 0:
 			ice_layers[index] -= 1
 			ice_cleared += 1
 		_hit_chain(index, chain_hits)
 
-	var cleared_count := clear_lookup.size()
+	var cleared_count := 0
+	for key in clear_lookup.keys():
+		if is_cell_active(int(key)):
+			cleared_count += 1
 	score += cleared_count * POINTS_PER_TILE
 	if cleared_count >= 6:
 		score += 180
@@ -487,25 +536,41 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 
 	for key in clear_lookup.keys():
 		var index := int(key)
-		cells[index] = -1
-		special_types[index] = SPECIAL_NONE
+		if is_cell_active(index):
+			cells[index] = -1
+			special_types[index] = SPECIAL_NONE
 
+	# Gravity is resolved independently inside each uninterrupted active segment.
+	# Pieces never fall through a missing cell or jump across a gap.
 	for col in range(WIDTH):
-		var write_row: int = HEIGHT - 1
-		for read_row in range(HEIGHT - 1, -1, -1):
-			var current_index: int = read_row * WIDTH + col
-			if cells[current_index] != -1:
-				var target_index: int = write_row * WIDTH + col
-				cells[target_index] = cells[current_index]
-				special_types[target_index] = special_types[current_index]
-				if target_index != current_index:
-					special_types[current_index] = SPECIAL_NONE
+		var row := HEIGHT - 1
+		while row >= 0:
+			if not is_cell_active(row * WIDTH + col):
+				row -= 1
+				continue
+			var segment_bottom := row
+			while row >= 0 and is_cell_active(row * WIDTH + col):
+				row -= 1
+			var segment_top := row + 1
+			var write_row := segment_bottom
+			for read_row in range(segment_bottom, segment_top - 1, -1):
+				var current_index := read_row * WIDTH + col
+				if cells[current_index] != -1:
+					var target_index := write_row * WIDTH + col
+					cells[target_index] = cells[current_index]
+					special_types[target_index] = special_types[current_index]
+					if target_index != current_index:
+						special_types[current_index] = SPECIAL_NONE
+					write_row -= 1
+			while write_row >= segment_top:
+				var new_index := write_row * WIDTH + col
+				cells[new_index] = randi_range(0, KIND_COUNT - 1)
+				special_types[new_index] = SPECIAL_NONE
 				write_row -= 1
-		while write_row >= 0:
-			var new_index: int = write_row * WIDTH + col
-			cells[new_index] = randi_range(0, KIND_COUNT - 1)
-			special_types[new_index] = SPECIAL_NONE
-			write_row -= 1
+	for index in range(cells.size()):
+		if not is_cell_active(index):
+			cells[index] = -1
+			special_types[index] = SPECIAL_NONE
 
 	if not has_possible_moves():
 		shuffle_board()
