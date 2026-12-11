@@ -2,7 +2,6 @@ extends Control
 
 const BoardView = preload("res://scripts/ui/BoardView.gd")
 const LevelManager = preload("res://scripts/core/LevelManager.gd")
-const LevelRoadMap = preload("res://scripts/ui/LevelRoadMap.gd")
 
 var levels: ZekaLevelManager
 var layout: VBoxContainer
@@ -33,7 +32,7 @@ func _ready() -> void:
 	layout = VBoxContainer.new()
 	layout.add_theme_constant_override("separation", 10)
 	margin.add_child(layout)
-	_show_map()
+	_show_home()
 
 
 func _clear_layout() -> void:
@@ -66,33 +65,19 @@ func _wallet_text() -> String:
 	return "🪙 سکه: %s       💠 زکا کوین: %s" % [levels.regular_coins, levels.zeka_coins]
 
 
-func _show_map() -> void:
+func _show_home() -> void:
 	_clear_layout()
+	var current_stage := levels.unlocked_level
 	layout.add_child(_make_label("ZEKA MATCH", 34))
-	layout.add_child(_make_label("مسیر مراحل", 24))
+	layout.add_child(_make_label("مرحله %s" % current_stage, 27))
 	wallet_label = _make_label(_wallet_text(), 17)
 	layout.add_child(wallet_label)
-	layout.add_child(_make_label("۶۴ مرحله در ۴ فصل؛ هر ۱۵ مرحله یک مرحله جایزه.", 14))
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	layout.add_child(scroll)
-	var road_map := LevelRoadMap.new()
-	road_map.configure(levels)
-	road_map.level_selected.connect(_start_level)
-	scroll.add_child(road_map)
-	call_deferred("_center_unlocked_stage", scroll)
-
-	layout.add_child(_make_button("ادامه بازی - مرحله %s" % levels.unlocked_level, _start_level.bind(levels.unlocked_level)))
+	layout.add_child(_make_label("برای ادامه بازی آماده‌ای؟", 16))
+	layout.add_child(_make_button("شروع مرحله %s" % current_stage, _start_current_level))
 
 
-func _center_unlocked_stage(scroll: ScrollContainer) -> void:
-	if not is_instance_valid(scroll):
-		return
-	var current_y := 1840.0 - 82.0 - float(levels.unlocked_level - 1) * 26.4
-	var desired := int(current_y - scroll.size.y * 0.5)
-	scroll.scroll_vertical = clampi(desired, 0, maxi(0, 1840 - int(scroll.size.y)))
+func _start_current_level() -> void:
+	_start_level(levels.unlocked_level)
 
 
 func _objective_text(config: Dictionary, chains: int = 0, ice: int = 0) -> String:
@@ -166,7 +151,7 @@ func _start_level(number: int) -> void:
 	layout.add_child(board)
 	status_label = _make_label(_mechanic_tip(config), 14)
 	layout.add_child(status_label)
-	layout.add_child(_make_button("بازگشت به نقشه مراحل", _show_map))
+	layout.add_child(_make_button("صفحه اصلی", _show_home))
 
 
 func _make_stat(caption: String, initial_value: String) -> Label:
@@ -223,4 +208,4 @@ func _on_level_finished(won: bool, final_score: int) -> void:
 		layout.add_child(_make_label("حرکت‌ها تمام شد!", 23))
 		layout.add_child(_make_label("امتیاز این تلاش: %s" % final_score, 17))
 		layout.add_child(_make_button("تلاش دوباره", _start_level.bind(current_level)))
-	layout.add_child(_make_button("نقشه مراحل", _show_map))
+	layout.add_child(_make_button("صفحه اصلی", _show_home))
