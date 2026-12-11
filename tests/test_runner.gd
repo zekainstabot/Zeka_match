@@ -39,6 +39,20 @@ func _test_campaign() -> void:
 	_check(bool(manager.get_level(64).get("is_bonus", false)), "stage 64 is a bonus stage")
 	_check(manager.get_level(65).is_empty(), "out-of-range stage returns empty config")
 
+	var completion_manager = LevelManager.new()
+	completion_manager.completed_levels = {}
+	completion_manager.unlocked_level = 1
+	completion_manager.regular_coins = 0
+	completion_manager.zeka_coins = 0
+	var first_finish: Dictionary = completion_manager.complete_level(1, 999999)
+	_check(completion_manager.is_completed(1), "finishing a stage records it as completed")
+	_check(completion_manager.unlocked_level == 2, "finishing a stage unlocks the next stage")
+	_check(not first_finish.has("stars"), "stage completion no longer calculates star ratings")
+	_check(int(first_finish.get("zeka_coins", 0)) == 1, "first stage completion grants one Zeka coin")
+	var repeat_finish: Dictionary = completion_manager.complete_level(1, 1)
+	_check(not bool(repeat_finish.get("first_completion", true)), "replaying a completed stage does not count as a first completion")
+	_check(int(repeat_finish.get("zeka_coins", 0)) == 0, "replaying a completed stage does not grant another Zeka coin")
+
 func _test_game_state() -> void:
 	var game = GameState.new()
 	game.start_new_game(20, {"board_shape": "square"})
