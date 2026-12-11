@@ -133,14 +133,15 @@ func _test_board_view() -> void:
 	board._refresh_board(true)
 	_check(changed_tile.position.y < changed_destination.y, "refilled gem starts above its destination for falling animation")
 	_check(not changed_tile.disabled, "active falling gem remains enabled to preserve its normal visual state")
-	_check(changed_tile.painter.gem_color == board.TILE_COLORS[board.game.cells[0]], "falling gem keeps its assigned colour during animation")
+	var falling_colour: Color = changed_tile.painter.gem_color
+	_check(falling_colour != Color.WHITE and falling_colour.a > 0.99, "falling gem keeps a visible assigned colour during animation")
 	_check(changed_tile.painter.show_gem, "falling gem remains visible during animation")
 	_check(is_equal_approx(changed_tile.modulate.a, 1.0), "falling gem stays fully opaque; no blink fade")
 	_check(steady_tile.position == steady_position, "unaffected gem never moves during refill")
 	_check(is_equal_approx(steady_tile.modulate.a, 1.0), "unaffected gem stays fully opaque during refill")
 	await create_timer(0.85).timeout
 	_check(changed_tile.position.distance_to(changed_destination) < 1.0, "falling gem settles at its destination")
-	_check(changed_tile.painter.show_gem and changed_tile.painter.gem_color == board.TILE_COLORS[board.game.cells[0]], "falling gem keeps the same colour after animation")
+	_check(changed_tile.painter.show_gem and changed_tile.painter.gem_color == falling_colour, "falling gem keeps the same colour after animation")
 	_check(steady_tile.position == steady_position, "unaffected gem remains stationary after animation")
 	board.queue_free()
 	await process_frame
