@@ -17,7 +17,7 @@ const TILE_COLORS: Array[Color] = [
 ]
 
 var game = GameState.new()
-var grid: GridContainer
+var grid: Control
 var tile_buttons: Array[Button] = []
 var selected_index: int = -1
 var hint_pair: Array[int] = []
@@ -27,6 +27,7 @@ var level_moves: int = 24
 var level_config: Dictionary = {}
 var level_finished_sent: bool = false
 var _is_animating: bool = false
+var _pending_swap: Array[int] = []
 
 
 func configure_level(number: int, config: Dictionary) -> void:
@@ -45,17 +46,13 @@ func _ready() -> void:
 
 
 func _build_board() -> void:
-	grid = GridContainer.new()
-	grid.columns = GameState.WIDTH
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
+	grid = Control.new()
 	grid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(grid)
+	grid.size_changed.connect(_layout_tiles)
 	for i in range(GameState.WIDTH * GameState.HEIGHT):
 		var tile := GemTile.new()
-		tile.custom_minimum_size = Vector2(0, 58)
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		tile.custom_minimum_size = Vector2.ZERO
 		tile.add_theme_font_size_override("font_size", 25)
 		tile.add_theme_color_override("font_color", Color.WHITE)
 		tile.add_theme_color_override("font_hover_color", Color.WHITE)
@@ -64,6 +61,27 @@ func _build_board() -> void:
 		tile.pressed.connect(_on_tile_pressed.bind(i))
 		grid.add_child(tile)
 		tile_buttons.append(tile)
+	call_deferred("_layout_tiles")
+
+
+func _layout_tiles() -> void:
+	if not is_instance_valid(grid) or grid.size.x <= 0.0:
+		return
+	var gap := 6.0
+	var total_gaps := gap * float(GameState.WIDTH - 1)
+	var cell_size := (grid.size.x - total_gaps) / float(GameState.WIDTH)
+	if grid.size.y > 0.0:
+		cell_size = minf(cell_size, (grid.size.y - gap * float(GameState.HEIGHT - 1)) / float(GameState.HEIGHT))
+	cell_size = maxf(1.0, cell_size)
+	var board_width := cell_size * float(GameState.WIDTH) + total_gaps
+	var board_height := cell_size * float(GameState.HEIGHT) + gap * float(GameState.HEIGHT - 1)
+	var offset := Vector2((grid.size.x - board_width) * 0.5, (grid.size.y - board_height) * 0.5)
+	for i in range(tile_buttons.size()):
+		var row := int(i / GameState.WIDTH)
+		var column := i % GameState.WIDTH
+		var tile := tile_buttons[i]
+		tile.position = offset + Vector2(float(column) * (cell_size + gap), float(row) * (cell_size + gap))
+		tile.size = Vector2(cell_size, cell_size)
 
 
 func _on_tile_pressed(index: int) -> void:
@@ -113,6 +131,7 @@ func _on_tile_pressed(index: int) -> void:
 	selected_index = -1
 	if game.try_swap(first, index):
 		message_changed.emit("ترکیب موفق! زنجیر و یخ پاک‌شده: %s / %s" % [game.chains_cleared, game.ice_cleared])
+		_pending_swap = [first, index]
 		_emit_stats()
 		if game.is_objective_complete(target_score):
 			_finish_level(true)
@@ -150,7 +169,7 @@ func _emit_stats() -> void:
 	stats_changed.emit(game.score, game.moves_left, game.best_score, game.chains_cleared, game.ice_cleared)
 
 
-func _refresh_board(animated: bool = false) -> void:
+func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 	if animated:
 		_is_animating = true
 	for i in range(tile_buttons.size()):
@@ -167,8 +186,13 @@ func _refresh_board(animated: bool = false) -> void:
 			continue
 		var kind: int = game.cells[i]
 		var special: int = game.special_types[i]
-		var symbol := ""
-		tile.set_gem_visual(kind, TILE_COLORS[kind], special == GameState.SPECIAL_NONE)
+		var symbol := SYMBOLS[kind]
+		tile.set_gem_visual(kind, TILE_COLORS[kind], false)
+		var gem_text_color := TILE_COLORS[kind].lightened(0.30)
+		tile.add_theme_color_override("font_color", gem_text_color)
+		tile.add_theme_color_override("font_hover_color", Color.WHITE)
+		tile.add_theme_color_override("font_pressed_color", Color.WHITE)
+		tile.add_theme_font_size_override("font_size", 34)
 		match special:
 			GameState.SPECIAL_ROCKET_H:
 				symbol = "🚀↔"
@@ -212,20 +236,28 @@ func _refresh_board(animated: bool = false) -> void:
 		tile.add_theme_stylebox_override("pressed", hover_style)
 	if animated:
 		var tween := create_tween().set_parallel(true)
+		var destinations: Array[Vector2] = []
+		for tile in tile_buttons:
+			destinations.append(tile.position)
 		for i in range(tile_buttons.size()):
 			var tile: Button = tile_buttons[i]
-			var destination: Vector2 = tile.position
+			var destination: Vector2 = destinations[i]
 			var row: int = int(i / GameState.WIDTH)
 			var column: int = i % GameState.WIDTH
-			var fall_distance: float = float(row + 1) * (tile.size.y + 6.0)
 			tile.pivot_offset = tile.size * 0.5
-			tile.position = destination + Vector2(0, -fall_distance)
+			if swap_pair.size() == 2 and (i == swap_pair[0] or i == swap_pair[1]):
+				var other_index: int = swap_pair[1] if i == swap_pair[0] else swap_pair[0]
+				tile.position = destinations[other_index]
+			else:
+				var fall_distance: float = float(row + 1) * (tile.size.y + 6.0)
+				tile.position = destination + Vector2(0, -fall_distance)
 			tile.scale = Vector2(0.88, 0.88)
 			tile.modulate.a = 0.45
-			var delay: float = float(row) * 0.025 + float(column) * 0.008
-			tween.tween_property(tile, "position", destination, 0.28).set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tween.tween_property(tile, "scale", Vector2.ONE, 0.24).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			tween.tween_property(tile, "modulate:a", 1.0, 0.20).set_delay(delay)
+			var delay: float = float(row) * 0.012 + float(column) * 0.004
+			tween.tween_property(tile, "position", destination, 0.30).set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tween.tween_property(tile, "scale", Vector2.ONE, 0.26).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tween.tween_property(tile, "modulate:a", 1.0, 0.22).set_delay(delay)
+		_pending_swap.clear()
 		tween.finished.connect(_finish_board_animation)
 
 
