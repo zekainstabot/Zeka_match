@@ -173,5 +173,9 @@ func _test_board_view() -> void:
 	_check(changed_tile.position.distance_to(changed_destination) < 1.0, "falling gem settles at its destination")
 	_check(changed_tile.painter.show_gem and changed_tile.painter.gem_color == falling_colour, "falling gem keeps the same colour after animation")
 	_check(steady_tile.position == steady_position, "unaffected gem remains stationary after animation")
+	board.game.cells[0] = -1
+	board._refresh_board()
+	_check(not board.tile_buttons[0].painter.show_gem, "empty gravity cell is rendered without a replacement gem")
+	_check(board.tile_buttons[0].disabled, "empty gravity cell cannot be selected")
 	board.queue_free()
 	await process_frame
