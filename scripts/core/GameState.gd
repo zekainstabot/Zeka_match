@@ -321,7 +321,7 @@ func _would_match_at(cell_index: int) -> bool:
 	# right as well as above or to its left. Count in both directions.
 	var horizontal := 1
 	for direction in [-1, 1]:
-		var scan_col := col + direction
+		var scan_col: int = col + direction
 		while scan_col >= 0 and scan_col < WIDTH and cells[row * WIDTH + scan_col] == value:
 			horizontal += 1
 			scan_col += direction
@@ -330,7 +330,7 @@ func _would_match_at(cell_index: int) -> bool:
 
 	var vertical := 1
 	for direction in [-1, 1]:
-		var scan_row := row + direction
+		var scan_row: int = row + direction
 		while scan_row >= 0 and scan_row < HEIGHT and cells[scan_row * WIDTH + col] == value:
 			vertical += 1
 			scan_row += direction
@@ -717,9 +717,9 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 			# Only the newly exposed spaces at the top receive new gems.
 			while write_row >= segment_top:
 				var refill_index := write_row * WIDTH + col
+				# Refill is genuinely random. If it creates a match, the normal
+				# cascade resolver detects and clears it; never reroll to avoid it.
 				cells[refill_index] = randi_range(0, KIND_COUNT - 1)
-				while _would_match_at(refill_index):
-					cells[refill_index] = randi_range(0, KIND_COUNT - 1)
 				special_types[refill_index] = SPECIAL_NONE
 				write_row -= 1
 	for index in range(cells.size()):
