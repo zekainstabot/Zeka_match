@@ -573,7 +573,9 @@ func _test_board_view() -> void:
 	board.game.last_spawned_cells.clear()
 	board._refresh_board(true)
 	_check(board.tile_buttons[destination_index].position == source_home, "falling gem uses the source's original position even when that source tile was already animated")
-	await create_timer(0.45).timeout
+	# The clear-effect lead-in (0.38s), per-column stagger, and fall tween
+	# all run before the tile reaches its destination.
+	await create_timer(0.85).timeout
 	_check(board.tile_buttons[destination_index].position.distance_to(board._previous_tile_positions[destination_index]) < 1.0, "falling gem reaches its own destination after using the stable source position")
 
 	board.queue_free()
@@ -668,14 +670,17 @@ func _test_cascade_resolution() -> void:
 	cascade._clear_cells_and_apply_gravity(first_clear_lookup, [])
 	_check(cascade.cells[4 * GameState.WIDTH + 3] == 2, "first gravity pass drops the intended gem into the cascade row")
 	_check(cascade._find_matches().has(4 * GameState.WIDTH + 2), "gravity-created horizontal match is detected")
+	# Check column isolation before resolving the newly-created match. Later
+	# random refills may legitimately create a wider match that reaches a
+	# neighbouring column, so those cells are part of the cascade footprint.
+	var unaffected_after_first_fall: Array[int] = []
+	for row in range(GameState.HEIGHT):
+		for col in [0, 1, 5, 6]:
+			unaffected_after_first_fall.append(cascade.cells[row * GameState.WIDTH + col])
+	_check(unaffected_after_first_fall == unaffected_before, "first cascade gravity pass leaves unrelated columns unchanged")
 
 	cascade._resolve_all_matches()
 	_check(cascade._find_matches().is_empty(), "cascade resolver continues until no automatic matches remain")
-	var unaffected_after: Array[int] = []
-	for row in range(GameState.HEIGHT):
-		for col in [0, 1, 5, 6]:
-			unaffected_after.append(cascade.cells[row * GameState.WIDTH + col])
-	_check(unaffected_after == unaffected_before, "cascade resolution never changes columns outside the cascade footprint")
 
 	# A survivor can fall again when a later cascade clears the blocker below
 	# it. Animation metadata must retain its original source, not the
