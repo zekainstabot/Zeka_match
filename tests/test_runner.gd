@@ -23,6 +23,8 @@ func _run_all() -> void:
 	_test_campaign()
 	_test_game_state()
 	_test_match_patterns()
+	_test_special_combinations()
+	_test_cascade_resolution()
 	_test_move_boundaries()
 	_test_gravity_metadata()
 	_test_advanced_invariants()
@@ -431,6 +433,17 @@ func _test_board_view() -> void:
 	_check(visible_count == 49, "all active square-board gems are marked visible")
 	_check(coloured_count == 49, "all board gems receive non-white colours")
 
+	# Provenance and refill metadata must trigger movement even when the final
+	# gem happens to have the same colour/special type as the old tile there.
+	board._previous_cells = board.game.cells.duplicate()
+	board._previous_specials = board.game.special_types.duplicate()
+	board._gravity_source_by_destination[0] = 1
+	_check(board._tile_needs_movement_animation(0), "a provenance-tracked gem animates even when its displayed colour is unchanged")
+	board._gravity_source_by_destination.clear()
+	board._spawned_cell_lookup[0] = true
+	_check(board._tile_needs_movement_animation(0), "a newly spawned gem animates even when it matches the previous cell colour")
+	board._spawned_cell_lookup.clear()
+
 	# Every special type must create a visible animated projectile or blast,
 	# and its transform must change while the effect is playing.
 	var special_animation_types: Array[int] = [
@@ -441,7 +454,7 @@ func _test_board_view() -> void:
 	for special_type in special_animation_types:
 		board.game.last_special_activations.clear()
 		board.game.last_special_activations.append({"cell": 24, "type": special_type, "target": 31})
-		board.game.last_special_clear_cells = [17, 24, 31, 38]
+		board.game.last_special_clear_cells.assign([17, 24, 31, 38])
 		board._capture_board_state()
 		var effects_before: int = board._special_effect_spawn_count
 		board._play_special_activation_effects()
@@ -498,8 +511,12 @@ func _test_board_view() -> void:
 	var previous_kind: int = board.game.cells[0]
 	board._capture_board_state()
 	board.game.cells[0] = (previous_kind + 1) % GameState.KIND_COUNT
+	board.game.last_cleared_gems.assign([{"cell": 0, "kind": previous_kind, "special": GameState.SPECIAL_NONE}])
 	board._refresh_board(true)
+	var effect_phase_position := changed_tile.position
 	_check(changed_tile.position.y < changed_destination.y, "refilled gem starts above its destination for falling animation")
+	await create_timer(0.12).timeout
+	_check(changed_tile.position.distance_to(effect_phase_position) < 0.5, "gem fall waits while the clear-break effect plays")
 	_check(not changed_tile.disabled, "active falling gem remains enabled to preserve its normal visual state")
 	var falling_colour: Color = changed_tile.painter.gem_color
 	_check(falling_colour != Color.WHITE and falling_colour.a > 0.99, "falling gem keeps a visible assigned colour during animation")
@@ -537,9 +554,163 @@ func _test_board_view() -> void:
 	board._refresh_board()
 	_check(not board.tile_buttons[0].painter.show_gem, "empty gravity cell is rendered without a replacement gem")
 	_check(board.tile_buttons[0].disabled, "empty gravity cell cannot be selected")
+	# Regression: an earlier tile in the animation loop may already have been
+	# repositioned. A later falling gem must still start at the source's
+	# position from before the animation began, not that mutated live position.
+	board.game.cells[0] = 0
+	board.game.cells[1] = 1
+	board.game.special_types[0] = GameState.SPECIAL_NONE
+	board.game.special_types[1] = GameState.SPECIAL_NONE
+	board._capture_board_state()
+	var source_index := 0
+	var destination_index := 1
+	var source_home: Vector2 = board._previous_tile_positions[source_index]
+	var old_source_kind: int = board.game.cells[source_index]
+	board.game.cells[source_index] = (old_source_kind + 1) % GameState.KIND_COUNT
+	board.game.cells[destination_index] = old_source_kind
+	board.game.last_gravity_movements.clear()
+	board.game.last_gravity_movements.append({"from": source_index, "to": destination_index, "kind": old_source_kind, "special": GameState.SPECIAL_NONE})
+	board.game.last_spawned_cells.clear()
+	board._refresh_board(true)
+	_check(board.tile_buttons[destination_index].position == source_home, "falling gem uses the source's original position even when that source tile was already animated")
+	# The clear-effect lead-in (0.38s), per-column stagger, and fall tween
+	# all run before the tile reaches its destination.
+	await create_timer(0.85).timeout
+	_check(board.tile_buttons[destination_index].position.distance_to(board._previous_tile_positions[destination_index]) < 1.0, "falling gem reaches its own destination after using the stable source position")
+
 	board.queue_free()
 	await process_frame
 
+
+
+func _test_special_combinations() -> void:
+	# A rainbow gem swapped with a normal gem must clear every gem of the
+	# normal gem's colour, not just the two swapped cells.
+	var rainbow_game := GameState.new()
+	rainbow_game.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			var index := row * GameState.WIDTH + col
+			rainbow_game.cells[index] = (row * 2 + col) % GameState.KIND_COUNT
+			rainbow_game.special_types[index] = GameState.SPECIAL_NONE
+	var rainbow_cell := 3 * GameState.WIDTH + 3
+	var normal_cell := rainbow_cell + 1
+	rainbow_game.cells[normal_cell] = 4
+	rainbow_game.special_types[rainbow_cell] = GameState.SPECIAL_RAINBOW
+	var expected_colour_count := 0
+	for kind in rainbow_game.cells:
+		if kind == 4:
+			expected_colour_count += 1
+	var moves_before := rainbow_game.moves_left
+	_check(rainbow_game.try_swap(rainbow_cell, normal_cell), "rainbow gem accepts a swap with a normal gem")
+	_check(rainbow_game.moves_left == moves_before - 1, "rainbow and normal combo consumes exactly one move")
+	_check(rainbow_game.cleared_by_color[4] >= expected_colour_count, "rainbow and normal combo clears every gem of the selected colour")
+
+	# A real legal swap must not mutate any column outside the swap/match
+	# footprint. This catches accidental whole-board compaction or reshuffling.
+	var isolation_game := GameState.new()
+	isolation_game.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			var index := row * GameState.WIDTH + col
+			isolation_game.cells[index] = (row * 2 + col * 2) % GameState.KIND_COUNT
+			isolation_game.special_types[index] = GameState.SPECIAL_NONE
+	isolation_game.cells[3 * GameState.WIDTH] = 4
+	isolation_game.cells[3 * GameState.WIDTH + 1] = 1
+	isolation_game.cells[3 * GameState.WIDTH + 2] = 4
+	isolation_game.cells[3 * GameState.WIDTH + 3] = 4
+	isolation_game.cells[3 * GameState.WIDTH + 4] = 2
+	_check(isolation_game._find_matches().is_empty(), "isolated swap fixture begins without existing matches")
+	var untouched_columns_before: Array[int] = []
+	for row in range(GameState.HEIGHT):
+		for col in range(4, GameState.WIDTH):
+			untouched_columns_before.append(isolation_game.cells[row * GameState.WIDTH + col])
+	var isolation_move_accepted := isolation_game.try_swap(3 * GameState.WIDTH, 3 * GameState.WIDTH + 1)
+	_check(isolation_move_accepted, "controlled swap creates the intended three-gem match")
+	var untouched_columns_after: Array[int] = []
+	for row in range(GameState.HEIGHT):
+		for col in range(4, GameState.WIDTH):
+			untouched_columns_after.append(isolation_game.cells[row * GameState.WIDTH + col])
+	_check(untouched_columns_after == untouched_columns_before, "successful match leaves every unrelated column byte-for-byte unchanged")
+
+	# A propeller combo must select two distinct targets rather than possibly
+	# choosing the same random cell twice.
+	var propeller_game := GameState.new()
+	propeller_game.start_new_game(20, {"board_shape": "square"})
+	var propeller_cell := 3 * GameState.WIDTH + 3
+	var first_target := propeller_game._random_target_cell(propeller_cell)
+	var second_target := propeller_game._random_target_cell(propeller_cell, first_target)
+	_check(first_target != second_target, "propeller combo selects two distinct target cells")
+	_check(propeller_game.is_cell_active(first_target) and propeller_game.is_cell_active(second_target), "propeller combo targets are active board cells")
+
+
+func _test_cascade_resolution() -> void:
+	# Removing one gem makes the gem above it fall into a horizontal triple.
+	# This verifies that the resolver checks the board again after each fall.
+	var cascade := GameState.new()
+	cascade.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			var index := row * GameState.WIDTH + col
+			cascade.cells[index] = (row * 2 + col * 2) % GameState.KIND_COUNT
+			cascade.special_types[index] = GameState.SPECIAL_NONE
+
+	var falling_source := 3 * GameState.WIDTH + 3
+	var first_clear := 4 * GameState.WIDTH + 3
+	cascade.cells[4 * GameState.WIDTH + 2] = 2
+	cascade.cells[4 * GameState.WIDTH + 3] = 0
+	cascade.cells[4 * GameState.WIDTH + 4] = 2
+	cascade.cells[falling_source] = 2
+	var unaffected_before: Array[int] = []
+	for row in range(GameState.HEIGHT):
+		for col in [0, 1, 5, 6]:
+			unaffected_before.append(cascade.cells[row * GameState.WIDTH + col])
+
+	var first_clear_lookup: Dictionary = {first_clear: true}
+	cascade._clear_cells_and_apply_gravity(first_clear_lookup, [])
+	_check(cascade.cells[4 * GameState.WIDTH + 3] == 2, "first gravity pass drops the intended gem into the cascade row")
+	_check(cascade._find_matches().has(4 * GameState.WIDTH + 2), "gravity-created horizontal match is detected")
+	# Check column isolation before resolving the newly-created match. Later
+	# random refills may legitimately create a wider match that reaches a
+	# neighbouring column, so those cells are part of the cascade footprint.
+	var unaffected_after_first_fall: Array[int] = []
+	for row in range(GameState.HEIGHT):
+		for col in [0, 1, 5, 6]:
+			unaffected_after_first_fall.append(cascade.cells[row * GameState.WIDTH + col])
+	_check(unaffected_after_first_fall == unaffected_before, "first cascade gravity pass leaves unrelated columns unchanged")
+
+	cascade._resolve_all_matches()
+	_check(cascade._find_matches().is_empty(), "cascade resolver continues until no automatic matches remain")
+
+	# A survivor can fall again when a later cascade clears the blocker below
+	# it. Animation metadata must retain its original source, not the
+	# intermediate cell from the first gravity pass.
+	var provenance := GameState.new()
+	provenance.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			var index := row * GameState.WIDTH + col
+			provenance.cells[index] = (row * 2 + col * 2) % GameState.KIND_COUNT
+			provenance.special_types[index] = GameState.SPECIAL_NONE
+	var original_source := 4 * GameState.WIDTH + 3
+	var first_destination := 5 * GameState.WIDTH + 3
+	var final_destination := 6 * GameState.WIDTH + 3
+	var tracked_kind := provenance.cells[original_source]
+	var first_pass_clear: Dictionary = {first_destination: true}
+	provenance._clear_cells_and_apply_gravity(first_pass_clear, [])
+	_check(provenance.cells[first_destination] == tracked_kind, "first cascade pass moves the tracked gem into the intermediate cell")
+	var second_pass_clear: Dictionary = {final_destination: true}
+	provenance._clear_cells_and_apply_gravity(second_pass_clear, [])
+	_check(provenance.cells[final_destination] == (4 * 2 + 3 * 2) % GameState.KIND_COUNT, "second cascade pass moves the same survivor to its final cell")
+	var has_original_to_final := false
+	var has_stale_intermediate := false
+	for movement in provenance.last_gravity_movements:
+		if int(movement.get("from", -1)) == original_source and int(movement.get("to", -1)) == final_destination:
+			has_original_to_final = true
+		if int(movement.get("from", -1)) == original_source and int(movement.get("to", -1)) == first_destination:
+			has_stale_intermediate = true
+	_check(has_original_to_final, "cascade movement metadata maps the original source directly to the final destination")
+	_check(not has_stale_intermediate, "cascade movement metadata contains no stale intermediate destination")
 
 
 func _test_advanced_invariants() -> void:

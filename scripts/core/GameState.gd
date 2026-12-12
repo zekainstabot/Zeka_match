@@ -36,6 +36,8 @@ var last_special_clear_cells: Array[int] = []
 var last_cleared_gems: Array[Dictionary] = []
 var last_gravity_movements: Array[Dictionary] = []
 var last_spawned_cells: Array[int] = []
+var _gravity_origin_by_cell: Array[int] = []
+var _clear_wave_index: int = 0
 
 
 func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictionary = {}) -> void:
@@ -47,6 +49,7 @@ func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictiona
 	cleared_by_color.fill(0)
 	last_gravity_movements.clear()
 	last_spawned_cells.clear()
+	_gravity_origin_by_cell.clear()
 	moves_left = maxi(1, starting_moves)
 	chains_cleared = 0
 	ice_cleared = 0
@@ -140,12 +143,17 @@ func try_swap(first: int, second: int) -> bool:
 	last_special_activations.clear()
 	last_special_clear_cells.clear()
 	last_cleared_gems.clear()
+	_clear_wave_index = 0
 	last_gravity_movements.clear()
 	last_spawned_cells.clear()
+	_reset_gravity_origins()
 	var first_special := special_types[first]
 	var second_special := special_types[second]
 	_swap_cells(first, second)
 	_swap_specials(first, second)
+	var first_origin := _gravity_origin_by_cell[first]
+	_gravity_origin_by_cell[first] = _gravity_origin_by_cell[second]
+	_gravity_origin_by_cell[second] = first_origin
 	if first_special > SPECIAL_NONE or second_special > SPECIAL_NONE:
 		moves_left -= 1
 		_resolve_special_swap(first, second, first_special, second_special)
@@ -153,6 +161,9 @@ func try_swap(first: int, second: int) -> bool:
 	if _find_matches().is_empty():
 		_swap_cells(first, second)
 		_swap_specials(first, second)
+		var rejected_origin := _gravity_origin_by_cell[first]
+		_gravity_origin_by_cell[first] = _gravity_origin_by_cell[second]
+		_gravity_origin_by_cell[second] = rejected_origin
 		return false
 	moves_left -= 1
 	_resolve_all_matches(second)
@@ -164,10 +175,13 @@ func activate_propeller(propeller_cell: int, target_cell: int = -1) -> bool:
 		return false
 	if special_types[propeller_cell] != SPECIAL_PROPELLER:
 		return false
+	last_cleared_gems.clear()
+	_clear_wave_index = 0
 	last_special_activations.clear()
 	last_special_clear_cells.clear()
 	last_gravity_movements.clear()
 	last_spawned_cells.clear()
+	_reset_gravity_origins()
 	if target_cell < 0 or target_cell >= cells.size() or not is_cell_active(target_cell):
 		target_cell = _random_target_cell(propeller_cell)
 	moves_left -= 1
@@ -207,10 +221,18 @@ func _resolve_special_swap(first: int, second: int, first_type: int, second_type
 			clear_lookup[row * WIDTH + c] = true
 		for r in range(HEIGHT):
 			clear_lookup[r * WIDTH + col] = true
+	elif SPECIAL_RAINBOW in [first_type, second_type] and other_type == SPECIAL_NONE:
+		# A rainbow gem swapped with a normal gem clears every gem of that
+		# normal gem's colour, including the rainbow gem's destination cell.
+		var target_kind := cells[other_cell]
+		for index in range(cells.size()):
+			if is_cell_active(index) and cells[index] == target_kind:
+				clear_lookup[index] = true
+		clear_lookup[rainbow_cell] = true
 	elif SPECIAL_RAINBOW in [first_type, second_type] and other_type in [SPECIAL_ROCKET_H, SPECIAL_ROCKET_V, SPECIAL_BOMB]:
 		var target_kind := cells[other_cell]
 		for index in range(cells.size()):
-			if cells[index] == target_kind:
+			if is_cell_active(index) and cells[index] == target_kind:
 				special_types[index] = other_type
 				clear_lookup[index] = true
 		clear_lookup[rainbow_cell] = true
@@ -228,8 +250,10 @@ func _resolve_special_swap(first: int, second: int, first_type: int, second_type
 		var partner_type := second_type if first_type == SPECIAL_PROPELLER else first_type
 		clear_lookup[propeller_cell] = true
 		clear_lookup[partner_cell] = true
-		clear_lookup[_random_target_cell(partner_cell)] = true
-		clear_lookup[_random_target_cell(partner_cell)] = true
+		var first_target := _random_target_cell(partner_cell)
+		var second_target := _random_target_cell(partner_cell, first_target)
+		clear_lookup[first_target] = true
+		clear_lookup[second_target] = true
 		if partner_type == SPECIAL_ROCKET_H or partner_type == SPECIAL_ROCKET_V:
 			for index in range(cells.size()):
 				if (partner_type == SPECIAL_ROCKET_H and int(index / WIDTH) == int(partner_cell / WIDTH)) or (partner_type == SPECIAL_ROCKET_V and index % WIDTH == partner_cell % WIDTH):
@@ -249,10 +273,10 @@ func _resolve_special_swap(first: int, second: int, first_type: int, second_type
 	_resolve_all_matches()
 
 
-func _random_target_cell(exclude_cell: int) -> int:
+func _random_target_cell(exclude_cell: int, second_excluded_cell: int = -1) -> int:
 	var candidates: Array[int] = []
 	for index in range(cells.size()):
-		if index != exclude_cell and is_cell_active(index) and not is_cell_locked(index):
+		if index != exclude_cell and index != second_excluded_cell and is_cell_active(index) and not is_cell_locked(index):
 			candidates.append(index)
 	if candidates.is_empty():
 		return exclude_cell
@@ -641,6 +665,8 @@ func _add_clear_cell(clear_lookup: Dictionary, queue: Array[int], index: int) ->
 
 
 func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Array[int]) -> void:
+	if _gravity_origin_by_cell.size() != cells.size():
+		_reset_gravity_origins()
 	if not last_special_activations.is_empty():
 		for key in clear_lookup.keys():
 			var effect_cell := int(key)
@@ -692,9 +718,12 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 		var index := int(key)
 		if is_cell_active(index):
 			if cells[index] >= 0:
-				last_cleared_gems.append({"cell": index, "kind": cells[index], "special": special_types[index]})
+				last_cleared_gems.append({"cell": index, "kind": cells[index], "special": special_types[index], "wave": _clear_wave_index})
 			cells[index] = -1
 			special_types[index] = SPECIAL_NONE
+			_gravity_origin_by_cell[index] = -1
+
+	_clear_wave_index += 1
 
 	# Only columns touched by this clear are allowed to run gravity.
 	# This prevents unrelated columns from being compacted or refilled.
@@ -721,25 +750,22 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 			var segment_top := row + 1
 			var falling_cells: Array[int] = []
 			var falling_specials: Array[int] = []
-			var falling_sources: Array[int] = []
+			var falling_origins: Array[int] = []
 			for read_row in range(segment_bottom, segment_top - 1, -1):
 				var source_index := read_row * WIDTH + col
 				if cells[source_index] >= 0:
 					falling_cells.append(cells[source_index])
 					falling_specials.append(special_types[source_index])
-					falling_sources.append(source_index)
+					falling_origins.append(_gravity_origin_by_cell[source_index])
+			# Clear provenance for this segment before writing its compacted state.
+			for clear_row in range(segment_top, segment_bottom + 1):
+				_gravity_origin_by_cell[clear_row * WIDTH + col] = -1
 			var write_row := segment_bottom
 			for piece_index in range(falling_cells.size()):
 				var target_index := write_row * WIDTH + col
 				cells[target_index] = falling_cells[piece_index]
 				special_types[target_index] = falling_specials[piece_index]
-				if falling_sources[piece_index] != target_index:
-					last_gravity_movements.append({
-						"from": falling_sources[piece_index],
-						"to": target_index,
-						"kind": falling_cells[piece_index],
-						"special": falling_specials[piece_index]
-					})
+				_gravity_origin_by_cell[target_index] = falling_origins[piece_index]
 				write_row -= 1
 			# Only the newly exposed spaces at the top receive new gems.
 			while write_row >= segment_top:
@@ -748,12 +774,37 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 				# cascade resolver detects and clears it; never reroll to avoid it.
 				cells[refill_index] = randi_range(0, KIND_COUNT - 1)
 				special_types[refill_index] = SPECIAL_NONE
-				last_spawned_cells.append(refill_index)
+				_gravity_origin_by_cell[refill_index] = -1
 				write_row -= 1
+	# Rebuild animation metadata from original gem identities. A gem that
+	# falls in multiple cascade passes gets one original-to-final movement;
+	# intermediate destinations are never left as stale animation records.
+	last_gravity_movements.clear()
+	last_spawned_cells.clear()
+	for destination in range(cells.size()):
+		if not is_cell_active(destination) or cells[destination] < 0:
+			continue
+		var origin := _gravity_origin_by_cell[destination]
+		if origin >= 0 and origin != destination:
+			last_gravity_movements.append({
+				"from": origin,
+				"to": destination,
+				"kind": cells[destination],
+				"special": special_types[destination]
+			})
+		elif origin < 0:
+			last_spawned_cells.append(destination)
 	for index in range(cells.size()):
 		if not is_cell_active(index):
 			cells[index] = -1
 			special_types[index] = SPECIAL_NONE
+			_gravity_origin_by_cell[index] = -1
+
+
+func _reset_gravity_origins() -> void:
+	_gravity_origin_by_cell.resize(cells.size())
+	for index in range(cells.size()):
+		_gravity_origin_by_cell[index] = index
 
 
 func _swap_specials(first: int, second: int) -> void:
