@@ -481,12 +481,13 @@ func _test_board_view() -> void:
 	# cracks, while preserving the underlying gem colour and shape.
 	var frozen_tile: Button = board.tile_buttons[2]
 	var frozen_position: Vector2 = frozen_tile.position
+	var frozen_gem_color: Color = frozen_tile.painter.gem_color
 	board._capture_board_state()
 	board.game.ice_layers[2] = 1
 	board._refresh_board(true)
 	_check(frozen_tile.painter.ice_layer == 1, "board passes the ice layer to the gem painter")
 	_check(frozen_tile.position == frozen_position and not board._is_animating, "adding ice never moves the frozen gem")
-	_check(frozen_tile.painter.show_gem and frozen_tile.painter.gem_color == TILE_COLORS[board.game.cells[2]], "frozen casing preserves the gem underneath")
+	_check(frozen_tile.painter.show_gem and frozen_tile.painter.gem_color == frozen_gem_color, "frozen casing preserves the gem underneath")
 	_check(frozen_tile.text.is_empty(), "ice casing is drawn over the tile instead of using a tiny text badge")
 
 	# Regression test: a refill must not flash/fade the whole board.
