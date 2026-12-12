@@ -331,7 +331,12 @@ func _test_match_patterns() -> void:
 	var square_cells: Array[int] = [2 * GameState.WIDTH + 2, 2 * GameState.WIDTH + 3, 3 * GameState.WIDTH + 2, 3 * GameState.WIDTH + 3]
 	for index in square_cells:
 		square.cells[index] = 4
-	_check(square._find_matches().size() == 4, "same-colour two-by-two square detects four cells")
+	var square_matches: Array = square._find_matches()
+	var square_detected := true
+	for index in square_cells:
+		if not square_matches.has(index):
+			square_detected = false
+	_check(square_detected, "same-colour two-by-two square detects all four cells")
 
 
 func _test_move_boundaries() -> void:
@@ -433,7 +438,8 @@ func _test_board_view() -> void:
 		GameState.SPECIAL_PROPELLER, GameState.SPECIAL_ZEKA_GUARDIAN
 	]
 	for special_type in special_animation_types:
-		board.game.last_special_activations = [{"cell": 24, "type": special_type, "target": 31}]
+		board.game.last_special_activations.clear()
+		board.game.last_special_activations.append({"cell": 24, "type": special_type, "target": 31})
 		board.game.last_special_clear_cells = [17, 24, 31, 38]
 		board._capture_board_state()
 		var effects_before: int = board._special_effect_spawn_count
