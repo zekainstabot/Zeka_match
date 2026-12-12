@@ -33,6 +33,7 @@ var goal_color_count: int = 0
 var cleared_by_color: Array[int] = []
 var last_special_activations: Array[Dictionary] = []
 var last_special_clear_cells: Array[int] = []
+var last_cleared_gems: Array[Dictionary] = []
 var last_gravity_movements: Array[Dictionary] = []
 var last_spawned_cells: Array[int] = []
 
@@ -138,6 +139,7 @@ func try_swap(first: int, second: int) -> bool:
 		return false
 	last_special_activations.clear()
 	last_special_clear_cells.clear()
+	last_cleared_gems.clear()
 	last_gravity_movements.clear()
 	last_spawned_cells.clear()
 	var first_special := special_types[first]
@@ -683,6 +685,8 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 	for key in clear_lookup.keys():
 		var index := int(key)
 		if is_cell_active(index):
+			if cells[index] >= 0:
+				last_cleared_gems.append({"cell": index, "kind": cells[index], "special": special_types[index]})
 			cells[index] = -1
 			special_types[index] = SPECIAL_NONE
 
