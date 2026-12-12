@@ -6,12 +6,16 @@ class GemPainter extends Control:
 	var gem_color: Color = Color.WHITE
 	var show_gem: bool = true
 	var special_type: int = 0
+	var chain_layer: int = 0
+	var ice_layer: int = 0
 
-	func set_visual(kind: int, color: Color, visible_gem: bool, special: int = 0) -> void:
+	func set_visual(kind: int, color: Color, visible_gem: bool, special: int = 0, chain: int = 0, ice: int = 0) -> void:
 		gem_kind = kind
 		gem_color = color
 		show_gem = visible_gem
 		special_type = special
+		chain_layer = maxi(0, chain)
+		ice_layer = maxi(0, ice)
 		queue_redraw()
 
 	func _draw() -> void:
@@ -52,6 +56,43 @@ class GemPainter extends Control:
 
 		if special_type > 0:
 			_draw_special_icon(center, radius * 1.28)
+		if ice_layer > 0:
+			_draw_ice_overlay()
+		if chain_layer > 0:
+			_draw_chain_overlay(center, radius)
+
+	func _draw_ice_overlay() -> void:
+		# Frost covers the whole tile, not just a tiny snowflake badge.
+		var inset := maxf(2.0, minf(size.x, size.y) * 0.045)
+		var frozen_rect := Rect2(Vector2(inset, inset), size - Vector2(inset * 2.0, inset * 2.0))
+		draw_rect(frozen_rect, Color(0.64, 0.88, 1.0, 0.34), true)
+		draw_rect(frozen_rect, Color("#dff8ff"), false, maxf(2.0, size.x * 0.035), true)
+		var crack_color := Color(0.91, 0.99, 1.0, 0.96)
+		var crack_width := maxf(1.5, size.x * 0.025)
+		var p1 := Vector2(size.x * 0.24, size.y * 0.20)
+		var p2 := Vector2(size.x * 0.42, size.y * 0.43)
+		var p3 := Vector2(size.x * 0.34, size.y * 0.61)
+		var p4 := Vector2(size.x * 0.55, size.y * 0.79)
+		draw_line(p1, p2, crack_color, crack_width, true)
+		draw_line(p2, p3, crack_color, crack_width, true)
+		draw_line(p2, Vector2(size.x * 0.65, size.y * 0.34), crack_color, crack_width, true)
+		draw_line(p3, Vector2(size.x * 0.18, size.y * 0.76), crack_color, crack_width, true)
+		draw_line(p3, p4, crack_color, crack_width, true)
+		var glint := Vector2(size.x * 0.76, size.y * 0.22)
+		draw_line(glint + Vector2(-4, 0), glint + Vector2(4, 0), Color.WHITE, 2.0, true)
+		draw_line(glint + Vector2(0, -4), glint + Vector2(0, 4), Color.WHITE, 2.0, true)
+
+	func _draw_chain_overlay(center: Vector2, radius: float) -> void:
+		# Two interlocking metal links cross the locked gem.
+		var link_radius := radius * 0.30
+		var left_center := center + Vector2(-link_radius * 0.62, 0)
+		var right_center := center + Vector2(link_radius * 0.62, 0)
+		var line_width := maxf(3.0, radius * 0.17)
+		for link_center in [left_center, right_center]:
+			draw_arc(link_center, link_radius, 0.0, TAU, 32, Color("#26354d"), line_width + 2.0, true)
+			draw_arc(link_center, link_radius, 0.0, TAU, 32, Color("#e8f1ff"), line_width * 0.58, true)
+		draw_line(left_center + Vector2(link_radius * 0.55, 0), right_center - Vector2(link_radius * 0.55, 0), Color("#26354d"), line_width, true)
+		draw_line(left_center + Vector2(link_radius * 0.55, -1), right_center - Vector2(link_radius * 0.55, -1), Color("#e8f1ff"), line_width * 0.42, true)
 
 	func _draw_special_icon(center: Vector2, radius: float) -> void:
 		match special_type:
@@ -178,6 +219,6 @@ func _ready() -> void:
 	painter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	painter.z_index = 1
 
-func set_gem_visual(kind: int, color: Color, visible_gem: bool, special: int = 0) -> void:
+func set_gem_visual(kind: int, color: Color, visible_gem: bool, special: int = 0, chain: int = 0, ice: int = 0) -> void:
 	if is_instance_valid(painter):
-		painter.set_visual(kind, color, visible_gem, special)
+		painter.set_visual(kind, color, visible_gem, special, chain, ice)
