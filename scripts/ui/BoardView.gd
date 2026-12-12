@@ -502,7 +502,6 @@ func _play_special_activation_effects() -> void:
 				flight_path.width = 6.0
 				flight_path.default_color = effect_color
 				flight_path.z_index = 19
-				flight_path.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				grid.add_child(flight_path)
 				var flight_tween := create_tween()
 				flight_tween.tween_property(flight_path, "modulate:a", 0.0, 0.42)
