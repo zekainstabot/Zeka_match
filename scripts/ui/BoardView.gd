@@ -513,7 +513,13 @@ func _play_match_break_effects() -> void:
 		var wave_b := int(b.get("wave", 0))
 		if wave_a != wave_b:
 			return wave_a < wave_b
-		return int(a.get("cell", 0)) < int(b.get("cell", 0))
+		var cell_a := int(a.get("cell", 0))
+		var cell_b := int(b.get("cell", 0))
+		var distance_a := _distance_from_pending_swap(cell_a)
+		var distance_b := _distance_from_pending_swap(cell_b)
+		if distance_a != distance_b:
+			return distance_a < distance_b
+		return cell_a < cell_b
 	)
 	var previous_wave := -1
 	var within_wave_index := 0
@@ -528,12 +534,25 @@ func _play_match_break_effects() -> void:
 		sequence.tween_interval(delay)
 		sequence.tween_callback(_spawn_match_break_effect.bind(cleared))
 
+func _distance_from_pending_swap(cell: int) -> int:
+	if _pending_swap.size() != 2:
+		return 0
+	var row := int(cell / GameState.WIDTH)
+	var col := cell % GameState.WIDTH
+	var first_row := int(_pending_swap[0] / GameState.WIDTH)
+	var first_col := _pending_swap[0] % GameState.WIDTH
+	var second_row := int(_pending_swap[1] / GameState.WIDTH)
+	var second_col := _pending_swap[1] % GameState.WIDTH
+	var first_distance := absi(row - first_row) + absi(col - first_col)
+	var second_distance := absi(row - second_row) + absi(col - second_col)
+	return mini(first_distance, second_distance)
+
 
 func _spawn_match_break_effect(cleared: Dictionary) -> void:
 	var cell := int(cleared.get("cell", -1))
 	var kind := int(cleared.get("kind", 0))
 	if cell < 0 or cell >= tile_buttons.size() or kind < 0 or kind >= TILE_COLORS.size():
-		continue
+		return
 	var source_tile: Button = tile_buttons[cell]
 	var center: Vector2 = source_tile.position + source_tile.size * 0.5
 	var base_color: Color = TILE_COLORS[kind]
