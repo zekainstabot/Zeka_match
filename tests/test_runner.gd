@@ -129,6 +129,28 @@ func _test_game_state() -> void:
 	var survivor_swap_ok := survivor_game.try_swap(3 * GameState.WIDTH + 2, 3 * GameState.WIDTH + 3)
 	_check(survivor_swap_ok, "swap that creates a three-gem match is accepted")
 	_check(survivor_game.cells[3 * GameState.WIDTH + 3] == 1, "the swapped-out non-matching gem keeps its original colour")
+	# Every special booster must report its source and activation type.
+	var special_event_types: Array[int] = [
+		GameState.SPECIAL_ROCKET_H, GameState.SPECIAL_ROCKET_V,
+		GameState.SPECIAL_RAINBOW, GameState.SPECIAL_BOMB,
+		GameState.SPECIAL_PROPELLER, GameState.SPECIAL_ZEKA_GUARDIAN
+	]
+	var special_events_recorded := true
+	for special_type in special_event_types:
+		var event_game = GameState.new()
+		event_game.start_new_game(20, {"board_shape": "square"})
+		event_game.special_types[24] = special_type
+		event_game._expand_special_effects({24: true}, -1)
+		if event_game.last_special_activations.is_empty() or int(event_game.last_special_activations[0].get("type", 0)) != special_type:
+			special_events_recorded = false
+	_check(special_events_recorded, "all six special booster types record their activation source and type")
+
+	var propeller_event_game = GameState.new()
+	propeller_event_game.start_new_game(20, {"board_shape": "square"})
+	propeller_event_game.special_types[10] = GameState.SPECIAL_PROPELLER
+	_check(propeller_event_game.activate_propeller(10, 24), "propeller can be activated on a selected target")
+	_check(not propeller_event_game.last_special_activations.is_empty() and int(propeller_event_game.last_special_activations[0].get("target", -1)) == 24, "propeller activation records the selected destination")
+
 	var objective_game = GameState.new()
 	objective_game.start_new_game(20, {"goal_color": 2, "goal_color_count": 3})
 	objective_game.cells = [2, 2, 2] + objective_game.cells.slice(3)
