@@ -298,6 +298,24 @@ func _capture_board_state() -> void:
 
 
 func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
+	# Only animate a visual cross-swap when both original gems actually survive
+	# at the opposite cells. After a match, one swapped gem is removed and the
+	# other may fall; crossing the final visuals makes the survivor look recoloured.
+	var animate_swap_pair := false
+	if swap_pair.size() == 2 and _previous_cells.size() == tile_buttons.size() and _previous_specials.size() == tile_buttons.size():
+		var first := swap_pair[0]
+		var second := swap_pair[1]
+		if first >= 0 and second >= 0 and first < game.cells.size() and second < game.cells.size():
+			animate_swap_pair = (
+				_previous_cells[first] >= 0
+				and _previous_cells[second] >= 0
+				and _previous_cells[first] == game.cells[second]
+				and _previous_cells[second] == game.cells[first]
+				and _previous_specials[first] == game.special_types[second]
+				and _previous_specials[second] == game.special_types[first]
+			)
+	if not animate_swap_pair:
+		swap_pair.clear()
 	if animated:
 		_is_animating = true
 	if _tile_visual_cache.size() != tile_buttons.size():
