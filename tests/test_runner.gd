@@ -463,6 +463,27 @@ func _test_board_view() -> void:
 	_check(changed_tile.position.distance_to(changed_destination) < 1.0, "falling gem settles at its destination")
 	_check(changed_tile.painter.show_gem and changed_tile.painter.gem_color == falling_colour, "falling gem keeps the same colour after animation")
 	_check(steady_tile.position == steady_position, "unaffected gem remains stationary after animation")
+
+	# A local gravity move in one column must not animate neighbouring or
+	# distant gems whose logical cell and special type did not change.
+	var local_unaffected_index := 6 * GameState.WIDTH + 4
+	var local_unaffected_tile: Button = board.tile_buttons[local_unaffected_index]
+	var local_unaffected_position: Vector2 = local_unaffected_tile.position
+	var remote_unaffected_index := 2 * GameState.WIDTH + 1
+	var remote_unaffected_tile: Button = board.tile_buttons[remote_unaffected_index]
+	var remote_unaffected_position: Vector2 = remote_unaffected_tile.position
+	board._capture_board_state()
+	var fall_from := 5 * GameState.WIDTH + 6
+	var fall_to := 6 * GameState.WIDTH + 6
+	board.game.cells[fall_to] = board.game.cells[fall_from]
+	board.game.cells[fall_from] = (board.game.cells[fall_from] + 1) % GameState.KIND_COUNT
+	board.game.last_gravity_movements = [{"from": fall_from, "to": fall_to, "kind": board.game.cells[fall_to], "special": GameState.SPECIAL_NONE}]
+	board.game.last_spawned_cells.clear()
+	board._refresh_board(true)
+	_check(local_unaffected_tile.position == local_unaffected_position, "gem beside the affected column never starts moving during a local fall")
+	_check(remote_unaffected_tile.position == remote_unaffected_position, "distant gem never starts moving during a local fall")
+	await create_timer(0.45).timeout
+	_check(local_unaffected_tile.position == local_unaffected_position and remote_unaffected_tile.position == remote_unaffected_position, "unaffected neighbouring and distant gems stay fixed for the full fall animation")
 	board.game.cells[0] = -1
 	board._refresh_board()
 	_check(not board.tile_buttons[0].painter.show_gem, "empty gravity cell is rendered without a replacement gem")
