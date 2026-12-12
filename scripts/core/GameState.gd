@@ -795,6 +795,12 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 			_gravity_origin_by_cell[index] = -1
 
 
+func _reset_gravity_origins() -> void:
+	_gravity_origin_by_cell.resize(cells.size())
+	for index in range(cells.size()):
+		_gravity_origin_by_cell[index] = index
+
+
 func _swap_specials(first: int, second: int) -> void:
 	var temporary := special_types[first]
 	special_types[first] = special_types[second]
