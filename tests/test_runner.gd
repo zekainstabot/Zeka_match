@@ -22,6 +22,9 @@ func _check(condition: bool, label: String) -> void:
 func _run_all() -> void:
 	_test_campaign()
 	_test_game_state()
+	_test_match_patterns()
+	_test_move_boundaries()
+	_test_gravity_metadata()
 	await _test_gem_rendering()
 	await _test_board_view()
 	print("\nTEST SUMMARY: %d passed, %d failed" % [passed, failed])
@@ -69,12 +72,12 @@ func _test_game_state() -> void:
 	refill_probe.cells[refill_candidate] = 2
 	refill_probe.cells[4 * GameState.WIDTH + 3] = 2
 	refill_probe.cells[5 * GameState.WIDTH + 3] = 2
-	_check(refill_probe._would_match_at(refill_candidate), "refill rejects a vertical triple extending below the new gem")
+	_check(refill_probe._would_match_at(refill_candidate), "initial board generator detects a vertical triple below its candidate")
 	refill_probe.cells.fill(-1)
 	refill_probe.cells[refill_candidate] = 3
 	refill_probe.cells[refill_candidate + 1] = 3
 	refill_probe.cells[refill_candidate + 2] = 3
-	_check(refill_probe._would_match_at(refill_candidate), "refill rejects a horizontal triple extending to the right")
+	_check(refill_probe._would_match_at(refill_candidate), "initial board generator detects a horizontal triple to the right")
 	_check(game.goal_color_count == 8 and game.cleared_by_color.size() == GameState.KIND_COUNT, "game state loads its fixed colour objective")
 	_check(not game.is_objective_complete(0), "stage cannot finish before its colour objective is met")
 	_check(game.has_possible_moves(), "new board has at least one valid move")
@@ -256,6 +259,96 @@ func _test_game_state() -> void:
 			_check(shaped.cells[i] == -1, "inactive diamond cell stays empty")
 	_check(inactive_count > 0, "non-square board silhouette removes cells")
 	_check(shaped._find_matches().is_empty(), "shaped board starts without automatic matches")
+
+
+func _test_match_patterns() -> void:
+	var horizontal := GameState.new()
+	horizontal.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			horizontal.cells[row * GameState.WIDTH + col] = (row * 2 + col) % GameState.KIND_COUNT
+	var horizontal_cells: Array[int] = [3 * GameState.WIDTH + 1, 3 * GameState.WIDTH + 2, 3 * GameState.WIDTH + 3]
+	for index in horizontal_cells:
+		horizontal.cells[index] = 4
+	var horizontal_matches: Array = horizontal._find_matches()
+	_check(horizontal_matches.size() == 3 and horizontal_matches.has(horizontal_cells[0]) and horizontal_matches.has(horizontal_cells[2]), "horizontal three-gem match detects exactly its three cells")
+
+	var vertical := GameState.new()
+	vertical.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			vertical.cells[row * GameState.WIDTH + col] = (row * 2 + col) % GameState.KIND_COUNT
+	var vertical_cells: Array[int] = []
+	for row in range(1, 5):
+		var index := row * GameState.WIDTH + 5
+		vertical.cells[index] = 3
+		vertical_cells.append(index)
+	var vertical_matches: Array = vertical._find_matches()
+	_check(vertical_matches.size() == 4, "vertical four-gem match detects all four cells")
+
+	var five_run := GameState.new()
+	five_run.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			five_run.cells[row * GameState.WIDTH + col] = (row * 2 + col) % GameState.KIND_COUNT
+	var five_cells: Array[int] = []
+	for col in range(1, 6):
+		var index := 2 * GameState.WIDTH + col
+		five_run.cells[index] = 1
+		five_cells.append(index)
+	_check(five_run._find_matches().size() == 5, "horizontal five-gem run detects all five cells")
+
+	var square := GameState.new()
+	square.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			square.cells[row * GameState.WIDTH + col] = (row * 2 + col) % GameState.KIND_COUNT
+	var square_cells: Array[int] = [2 * GameState.WIDTH + 2, 2 * GameState.WIDTH + 3, 3 * GameState.WIDTH + 2, 3 * GameState.WIDTH + 3]
+	for index in square_cells:
+		square.cells[index] = 2
+	_check(square._find_matches().size() == 4, "same-colour two-by-two square detects four cells")
+
+
+func _test_move_boundaries() -> void:
+	var game := GameState.new()
+	game.start_new_game(5, {"board_shape": "square"})
+	var original: Array[int] = game.cells.duplicate()
+	_check(not game.try_swap(-1, 0), "swap rejects a negative cell index")
+	_check(not game.try_swap(0, GameState.WIDTH * GameState.HEIGHT), "swap rejects an index beyond the board")
+	_check(not game.try_swap(0, 8), "swap rejects diagonal non-neighbour cells")
+	_check(not game.try_swap(0, 0), "swap rejects a cell swapped with itself")
+	_check(game.cells == original and game.moves_left == 5, "invalid swap attempts never alter the board or consume moves")
+
+	game.chain_layers[0] = 1
+	var locked_snapshot: Array[int] = game.cells.duplicate()
+	_check(not game.try_swap(0, 1), "swap rejects a chain-locked gem")
+	_check(game.cells == locked_snapshot and game.moves_left == 5, "locked swap preserves board state and move count")
+
+	game.chain_layers[0] = 0
+	game.moves_left = 0
+	_check(not game.try_swap(0, 1), "swap rejects input after moves are exhausted")
+	_check(game.cells == locked_snapshot and game.moves_left == 0, "exhausted-move rejection leaves the board unchanged")
+
+
+func _test_gravity_metadata() -> void:
+	var game := GameState.new()
+	game.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			game.cells[row * GameState.WIDTH + col] = (row * 2 + col) % GameState.KIND_COUNT
+	game.special_types.fill(GameState.SPECIAL_NONE)
+	var special_source := 2 * GameState.WIDTH + 6
+	var special_destination := 3 * GameState.WIDTH + 6
+	game.special_types[special_source] = GameState.SPECIAL_BOMB
+	var source_kind := game.cells[special_source]
+	game._clear_cells_and_apply_gravity({special_destination: true}, [])
+	var found_exact_move := false
+	for movement in game.last_gravity_movements:
+		if int(movement.get("from", -1)) == special_source and int(movement.get("to", -1)) == special_destination:
+			found_exact_move = int(movement.get("kind", -1)) == source_kind and int(movement.get("special", -1)) == GameState.SPECIAL_BOMB
+	_check(found_exact_move, "gravity records the exact source, destination, colour and special type of a falling gem")
+	_check(game.last_spawned_cells.size() == 1 and int(game.last_spawned_cells[0]) == 6, "gravity records the newly spawned gem at the top of the affected column")
+	_check(game.special_types[special_destination] == GameState.SPECIAL_BOMB, "falling special gem retains its booster identity")
 
 func _test_gem_rendering() -> void:
 	var tile = GemTile.new()
