@@ -31,6 +31,8 @@ var shuffle_count: int = 0
 var goal_color: int = 0
 var goal_color_count: int = 0
 var cleared_by_color: Array[int] = []
+var last_special_activations: Array[Dictionary] = []
+var last_special_clear_cells: Array[int] = []
 
 
 func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictionary = {}) -> void:
@@ -130,6 +132,8 @@ func try_swap(first: int, second: int) -> bool:
 		return false
 	if is_cell_locked(first) or is_cell_locked(second):
 		return false
+	last_special_activations.clear()
+	last_special_clear_cells.clear()
 	var first_special := special_types[first]
 	var second_special := special_types[second]
 	_swap_cells(first, second)
@@ -152,6 +156,8 @@ func activate_propeller(propeller_cell: int, target_cell: int = -1) -> bool:
 		return false
 	if special_types[propeller_cell] != SPECIAL_PROPELLER:
 		return false
+	last_special_activations.clear()
+	last_special_clear_cells.clear()
 	if target_cell < 0 or target_cell >= cells.size() or not is_cell_active(target_cell):
 		target_cell = _random_target_cell(propeller_cell)
 	moves_left -= 1
@@ -511,6 +517,13 @@ func _expand_special_effects(clear_lookup: Dictionary, rainbow_kind: int) -> voi
 			continue
 		processed[index] = true
 		var special_type := special_types[index]
+		var activation_exists := false
+		for recorded in last_special_activations:
+			if int(recorded.get("cell", -1)) == index:
+				activation_exists = true
+				break
+		if not activation_exists:
+			last_special_activations.append({"cell": index, "type": special_type})
 		if special_type == SPECIAL_ROCKET_H:
 			var row := int(index / WIDTH)
 			for col in range(WIDTH):
@@ -569,6 +582,11 @@ func _add_clear_cell(clear_lookup: Dictionary, queue: Array[int], index: int) ->
 
 
 func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Array[int]) -> void:
+	if not last_special_activations.is_empty():
+		for key in clear_lookup.keys():
+			var effect_cell := int(key)
+			if is_cell_active(effect_cell) and not last_special_clear_cells.has(effect_cell):
+				last_special_clear_cells.append(effect_cell)
 	var chain_hits: Dictionary = {}
 	for index in matched_cells:
 		_hit_chain(index, chain_hits)
