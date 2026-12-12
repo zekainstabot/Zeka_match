@@ -515,6 +515,31 @@ func _play_match_break_effects() -> void:
 		var base_color: Color = TILE_COLORS[kind]
 		var radius: float = minf(source_tile.size.x, source_tile.size.y) * 0.12
 
+		# Preserve a visual copy of the exact gem that was cleared. The board
+		# model has already refilled this cell, so this overlay lets the player
+		# see the original gem itself burst instead of only seeing particles.
+		var burst_gem: GemTile.GemPainter = source_tile.painter.duplicate() as GemTile.GemPainter
+		burst_gem.set_visual(
+			kind,
+			base_color,
+			true,
+			int(cleared.get("special", GameState.SPECIAL_NONE)),
+			int(cleared.get("chain", 0)),
+			int(cleared.get("ice", 0))
+		)
+		burst_gem.position = source_tile.position
+		burst_gem.size = source_tile.size
+		burst_gem.pivot_offset = source_tile.size * 0.5
+		burst_gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		burst_gem.z_index = 27
+		grid.add_child(burst_gem)
+		var burst_tween := create_tween()
+		burst_tween.set_parallel(true)
+		burst_tween.tween_property(burst_gem, "scale", Vector2(1.48, 1.48), 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		burst_tween.tween_property(burst_gem, "rotation", 0.32, 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		burst_tween.tween_property(burst_gem, "modulate:a", 0.0, 0.30).set_delay(0.06)
+		burst_tween.chain().tween_callback(burst_gem.queue_free)
+
 		# Expanding outline gives a clear impact cue without flashing the screen.
 		var ring := Line2D.new()
 		var ring_points := PackedVector2Array()
