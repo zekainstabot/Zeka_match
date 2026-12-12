@@ -541,6 +541,10 @@ func _test_board_view() -> void:
 	# Regression: an earlier tile in the animation loop may already have been
 	# repositioned. A later falling gem must still start at the source's
 	# position from before the animation began, not that mutated live position.
+	board.game.cells[0] = 0
+	board.game.cells[1] = 1
+	board.game.special_types[0] = GameState.SPECIAL_NONE
+	board.game.special_types[1] = GameState.SPECIAL_NONE
 	board._capture_board_state()
 	var source_index := 0
 	var destination_index := 1
