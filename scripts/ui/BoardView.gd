@@ -508,8 +508,8 @@ func _play_special_activation_effects() -> void:
 				GameState.SPECIAL_PROPELLER: color = Color("#75e8d0")
 				GameState.SPECIAL_ZEKA_GUARDIAN: color = Color("#ffe08a")
 		_add_special_flash(target_tile.position, target_tile.size, color, false)
-		if not summaries.is_empty():
-			message_changed.emit(" | ".join(summaries))
+	if not summaries.is_empty():
+		message_changed.emit(" | ".join(summaries))
 
 
 func _add_special_flash(at: Vector2, dimensions: Vector2, flash_color: Color, is_source: bool) -> void:
