@@ -103,10 +103,11 @@ func _test_game_state() -> void:
 		for second in range(GameState.WIDTH * GameState.HEIGHT):
 			if invalid_swap_game.is_adjacent(first, second) and not invalid_swap_game.is_cell_locked(first) and not invalid_swap_game.is_cell_locked(second):
 				var snapshot: Array[int] = invalid_swap_game.cells.duplicate()
+				var moves_before_attempt: int = invalid_swap_game.moves_left
 				if not invalid_swap_game.try_swap(first, second):
 					invalid_pair = [first, second]
 					_check(invalid_swap_game.cells == snapshot, "unsuccessful swap restores both gems to their original cells")
-					_check(invalid_swap_game.moves_left == 20, "unsuccessful swap does not consume a move")
+					_check(invalid_swap_game.moves_left == moves_before_attempt, "unsuccessful swap does not consume a move")
 					break
 		if not invalid_pair.is_empty():
 			break
@@ -172,7 +173,8 @@ func _test_game_state() -> void:
 
 	var objective_game = GameState.new()
 	objective_game.start_new_game(20, {"goal_color": 2, "goal_color_count": 3})
-	objective_game.cells = [2, 2, 2] + objective_game.cells.slice(3)
+	for objective_index in range(3):
+		objective_game.cells[objective_index] = 2
 	objective_game._clear_cells_and_apply_gravity({0: true, 1: true, 2: true}, [])
 	_check(objective_game.cleared_by_color[2] == 3, "clearing gems increments only the matching colour objective")
 	_check(objective_game.last_cleared_gems.size() == 3, "match resolver records every gem removed for its break animation")
@@ -328,7 +330,7 @@ func _test_match_patterns() -> void:
 			square.cells[row * GameState.WIDTH + col] = (row * 2 + col) % GameState.KIND_COUNT
 	var square_cells: Array[int] = [2 * GameState.WIDTH + 2, 2 * GameState.WIDTH + 3, 3 * GameState.WIDTH + 2, 3 * GameState.WIDTH + 3]
 	for index in square_cells:
-		square.cells[index] = 2
+		square.cells[index] = 4
 	_check(square._find_matches().size() == 4, "same-colour two-by-two square detects four cells")
 
 
@@ -500,7 +502,8 @@ func _test_board_view() -> void:
 	var fall_to := 6 * GameState.WIDTH + 6
 	board.game.cells[fall_to] = board.game.cells[fall_from]
 	board.game.cells[fall_from] = (board.game.cells[fall_from] + 1) % GameState.KIND_COUNT
-	board.game.last_gravity_movements = [{"from": fall_from, "to": fall_to, "kind": board.game.cells[fall_to], "special": GameState.SPECIAL_NONE}]
+	board.game.last_gravity_movements.clear()
+	board.game.last_gravity_movements.append({"from": fall_from, "to": fall_to, "kind": board.game.cells[fall_to], "special": GameState.SPECIAL_NONE})
 	board.game.last_spawned_cells.clear()
 	board._refresh_board(true)
 	_check(local_unaffected_tile.position == local_unaffected_position, "gem beside the affected column never starts moving during a local fall")
