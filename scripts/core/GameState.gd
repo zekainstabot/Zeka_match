@@ -159,6 +159,9 @@ func try_swap(first: int, second: int) -> bool:
 	if _find_matches().is_empty():
 		_swap_cells(first, second)
 		_swap_specials(first, second)
+		var rejected_origin := _gravity_origin_by_cell[first]
+		_gravity_origin_by_cell[first] = _gravity_origin_by_cell[second]
+		_gravity_origin_by_cell[second] = rejected_origin
 		return false
 	moves_left -= 1
 	_resolve_all_matches(second)
