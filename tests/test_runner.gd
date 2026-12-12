@@ -25,6 +25,7 @@ func _run_all() -> void:
 	_test_match_patterns()
 	_test_move_boundaries()
 	_test_gravity_metadata()
+	_test_advanced_invariants()
 	await _test_gem_rendering()
 	await _test_board_view()
 	print("\nTEST SUMMARY: %d passed, %d failed" % [passed, failed])
@@ -523,3 +524,106 @@ func _test_board_view() -> void:
 	board.queue_free()
 	await process_frame
 
+
+
+func _test_advanced_invariants() -> void:
+	# Campaign-wide integration audit: every configured stage must produce a
+	# valid playable board, preserve its silhouette, and expose a legal hint.
+	var campaign := LevelManager.new()
+	var valid_shapes: Array[String] = ["square", "diamond", "clipped", "hourglass", "staircase", "islands"]
+	for level_number in range(1, campaign.get_level_count() + 1):
+		var config: Dictionary = campaign.get_level(level_number)
+		var stage := GameState.new()
+		stage.start_new_game(int(config.get("moves", 0)), config)
+		var stage_label := "stage %d" % level_number
+		_check(config.get("board_shape", "") in valid_shapes, "%s uses a supported board silhouette" % stage_label)
+		_check(stage.moves_left > 0 and stage.goal_color >= 0 and stage.goal_color < GameState.KIND_COUNT and stage.goal_color_count > 0, "%s has valid move and objective settings" % stage_label)
+		_check(stage.cells.size() == GameState.WIDTH * GameState.HEIGHT and stage.special_types.size() == stage.cells.size(), "%s has complete board arrays" % stage_label)
+		var board_values_valid := true
+		for cell_index in range(stage.cells.size()):
+			if stage.is_cell_active(cell_index):
+				if stage.cells[cell_index] < 0 or stage.cells[cell_index] >= GameState.KIND_COUNT:
+					board_values_valid = false
+			elif stage.cells[cell_index] != -1 or stage.special_types[cell_index] != GameState.SPECIAL_NONE:
+				board_values_valid = false
+		_check(board_values_valid, "%s keeps all active and inactive cells valid" % stage_label)
+		_check(stage._find_matches().is_empty(), "%s starts without a free automatic match" % stage_label)
+		var stage_hint: Array[int] = stage.find_hint_move()
+		_check(stage_hint.size() == 2 and stage.is_adjacent(stage_hint[0], stage_hint[1]), "%s always provides an adjacent legal hint" % stage_label)
+		if stage_hint.size() == 2:
+			var before_hint_cells: Array[int] = stage.cells.duplicate()
+			var before_hint_specials: Array[int] = stage.special_types.duplicate()
+			_check(stage._is_valid_match_swap(stage_hint[0], stage_hint[1]), "%s hint is independently validated by swap rules" % stage_label)
+			_check(stage.cells == before_hint_cells and stage.special_types == before_hint_specials, "%s hint evaluation never mutates the board" % stage_label)
+
+	# Locked cells and exhausted turns must reject input without side effects.
+	var guarded := GameState.new()
+	var guarded_config: Dictionary = campaign.get_level(17)
+	guarded.start_new_game(guarded_config.moves, guarded_config)
+	var locked_index := -1
+	for cell_index in range(guarded.cells.size()):
+		if guarded.is_cell_active(cell_index) and guarded.is_cell_locked(cell_index):
+			locked_index = cell_index
+			break
+	if locked_index >= 0:
+		var neighbour := -1
+		for candidate in range(guarded.cells.size()):
+			if guarded.is_adjacent(locked_index, candidate):
+				neighbour = candidate
+				break
+		if neighbour >= 0:
+			var locked_snapshot: Array[int] = guarded.cells.duplicate()
+			var locked_moves: int = guarded.moves_left
+			_check(not guarded.try_swap(locked_index, neighbour), "swap involving a locked cell is rejected")
+			_check(guarded.cells == locked_snapshot and guarded.moves_left == locked_moves, "rejected locked swap preserves board and move count")
+	else:
+		_check(false, "advanced guard fixture contains at least one active locked cell")
+	var exhausted := GameState.new()
+	exhausted.start_new_game(1, {"board_shape": "square"})
+	var exhausted_hint: Array[int] = exhausted.find_hint_move()
+	if exhausted_hint.size() == 2:
+		exhausted.moves_left = 0
+		var exhausted_snapshot: Array[int] = exhausted.cells.duplicate()
+		_check(not exhausted.try_swap(exhausted_hint[0], exhausted_hint[1]), "zero remaining moves rejects an otherwise legal swap")
+		_check(exhausted.cells == exhausted_snapshot and exhausted.moves_left == 0, "exhausted move rejection is fully side-effect free")
+
+	# Deterministic property test: repeated multi-hole gravity compaction keeps
+	# every survivor's colour and special type in its original relative order.
+	for trial in range(16):
+		var gravity := GameState.new()
+		gravity.start_new_game(20, {"board_shape": "square"})
+		for row in range(GameState.HEIGHT):
+			for col in range(GameState.WIDTH):
+				var index := row * GameState.WIDTH + col
+				gravity.cells[index] = (row * 2 + col + trial) % GameState.KIND_COUNT
+				gravity.special_types[index] = GameState.SPECIAL_NONE
+		var test_column := (trial * 3) % GameState.WIDTH
+		var cleared_rows: Array[int] = [1 + (trial % 2), 4 + (trial % 2)]
+		var expected_kinds: Array[int] = []
+		var expected_specials: Array[int] = []
+		for row in range(GameState.HEIGHT - 1, -1, -1):
+			if not cleared_rows.has(row):
+				var source_index := row * GameState.WIDTH + test_column
+				expected_kinds.append(gravity.cells[source_index])
+				expected_specials.append(gravity.special_types[source_index])
+		var clear_set: Dictionary = {}
+		for clear_row in cleared_rows:
+			clear_set[clear_row * GameState.WIDTH + test_column] = true
+		gravity._clear_cells_and_apply_gravity(clear_set, [])
+		var order_preserved := true
+		for survivor in range(expected_kinds.size()):
+			var destination_row := GameState.HEIGHT - 1 - survivor
+			var destination_index := destination_row * GameState.WIDTH + test_column
+			if gravity.cells[destination_index] != expected_kinds[survivor] or gravity.special_types[destination_index] != expected_specials[survivor]:
+				order_preserved = false
+		_check(order_preserved, "gravity property trial %d preserves every survivor in order" % trial)
+		var outside_column_unchanged := true
+		for row in range(GameState.HEIGHT):
+			for col in range(GameState.WIDTH):
+				if col == test_column:
+					continue
+				var index := row * GameState.WIDTH + col
+				var expected_kind := (row * 2 + col + trial) % GameState.KIND_COUNT
+				if gravity.cells[index] != expected_kind or gravity.special_types[index] != GameState.SPECIAL_NONE:
+					outside_column_unchanged = false
+		_check(outside_column_unchanged, "gravity property trial %d leaves all unrelated columns unchanged" % trial)
