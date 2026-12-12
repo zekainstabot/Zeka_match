@@ -501,99 +501,124 @@ func _finish_level(won: bool) -> void:
 
 
 func _play_match_break_effects() -> void:
-	# Animate only the gems actually removed by the resolver. The fragments
-	# live above the board controls, so falling/refilled gems remain untouched.
+	# Play each resolver wave separately: the player's direct match first,
+	# then gravity-created cascades. Within a wave, nearby cells start first.
 	if game.last_cleared_gems.is_empty():
 		return
+	var ordered_gems: Array[Dictionary] = []
 	for cleared in game.last_cleared_gems:
-		var cell := int(cleared.get("cell", -1))
-		var kind := int(cleared.get("kind", 0))
-		if cell < 0 or cell >= tile_buttons.size() or kind < 0 or kind >= TILE_COLORS.size():
-			continue
-		var source_tile: Button = tile_buttons[cell]
-		var center: Vector2 = source_tile.position + source_tile.size * 0.5
-		var base_color: Color = TILE_COLORS[kind]
-		var radius: float = minf(source_tile.size.x, source_tile.size.y) * 0.12
+		ordered_gems.append(cleared)
+	ordered_gems.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var wave_a := int(a.get("wave", 0))
+		var wave_b := int(b.get("wave", 0))
+		if wave_a != wave_b:
+			return wave_a < wave_b
+		return int(a.get("cell", 0)) < int(b.get("cell", 0))
+	)
+	var previous_wave := -1
+	var within_wave_index := 0
+	for cleared in ordered_gems:
+		var wave := int(cleared.get("wave", 0))
+		if wave != previous_wave:
+			previous_wave = wave
+			within_wave_index = 0
+		var delay := float(wave) * 0.46 + float(within_wave_index) * 0.035
+		within_wave_index += 1
+		var sequence := create_tween()
+		sequence.tween_interval(delay)
+		sequence.tween_callback(_spawn_match_break_effect.bind(cleared))
 
-		# Preserve a visual copy of the exact gem that was cleared. The board
-		# model has already refilled this cell, so this overlay lets the player
-		# see the original gem itself burst instead of only seeing particles.
-		var burst_gem: GemTile.GemPainter = source_tile.painter.duplicate() as GemTile.GemPainter
-		burst_gem.set_visual(
-			kind,
-			base_color,
-			true,
-			int(cleared.get("special", GameState.SPECIAL_NONE)),
-			int(cleared.get("chain", 0)),
-			int(cleared.get("ice", 0))
-		)
-		burst_gem.position = source_tile.position
-		burst_gem.size = source_tile.size
-		burst_gem.pivot_offset = source_tile.size * 0.5
-		burst_gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		burst_gem.z_index = 27
-		grid.add_child(burst_gem)
-		var burst_tween := create_tween()
-		burst_tween.set_parallel(true)
-		burst_tween.tween_property(burst_gem, "scale", Vector2(1.48, 1.48), 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		burst_tween.tween_property(burst_gem, "rotation", 0.32, 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		burst_tween.tween_property(burst_gem, "modulate:a", 0.0, 0.30).set_delay(0.06)
-		burst_tween.chain().tween_callback(burst_gem.queue_free)
 
-		# Expanding outline gives a clear impact cue without flashing the screen.
-		var ring := Line2D.new()
-		var ring_points := PackedVector2Array()
-		for point_index in range(25):
-			var angle := TAU * float(point_index) / 24.0
-			ring_points.append(Vector2(cos(angle), sin(angle)) * radius)
-		ring.points = ring_points
-		ring.position = center
-		ring.width = maxf(2.0, source_tile.size.x * 0.045)
-		ring.default_color = base_color.lightened(0.48)
-		ring.z_index = 24
-		grid.add_child(ring)
-		ring.scale = Vector2(0.45, 0.45)
-		var ring_tween := create_tween()
-		ring_tween.set_parallel(true)
-		ring_tween.tween_property(ring, "scale", Vector2(2.7, 2.7), 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		ring_tween.tween_property(ring, "modulate:a", 0.0, 0.34)
-		ring_tween.chain().tween_callback(ring.queue_free)
+func _spawn_match_break_effect(cleared: Dictionary) -> void:
+	var cell := int(cleared.get("cell", -1))
+	var kind := int(cleared.get("kind", 0))
+	if cell < 0 or cell >= tile_buttons.size() or kind < 0 or kind >= TILE_COLORS.size():
+		continue
+	var source_tile: Button = tile_buttons[cell]
+	var center: Vector2 = source_tile.position + source_tile.size * 0.5
+	var base_color: Color = TILE_COLORS[kind]
+	var radius: float = minf(source_tile.size.x, source_tile.size.y) * 0.12
 
-		# Six coloured crystal shards burst outward from the cleared gem.
-		for shard_index in range(6):
-			var angle := TAU * float(shard_index) / 6.0 - PI * 0.5
-			var direction := Vector2(cos(angle), sin(angle))
-			var shard := Polygon2D.new()
-			shard.polygon = PackedVector2Array([
-				Vector2(0.0, -radius * 0.55),
-				Vector2(radius * 0.28, radius * 0.18),
-				Vector2(-radius * 0.24, radius * 0.22)
-			])
-			shard.color = base_color.lightened(0.18 if shard_index % 2 == 0 else 0.42)
-			shard.position = center
-			shard.z_index = 25
-			grid.add_child(shard)
-			var shard_tween := create_tween()
-			shard_tween.set_parallel(true)
-			shard_tween.tween_property(shard, "position", center + direction * source_tile.size.x * 0.40, 0.38).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			shard_tween.tween_property(shard, "rotation", direction.angle() + 1.8, 0.38)
-			shard_tween.tween_property(shard, "scale", Vector2(0.18, 0.18), 0.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-			shard_tween.tween_property(shard, "modulate:a", 0.0, 0.38)
-			shard_tween.chain().tween_callback(shard.queue_free)
+	# Preserve a visual copy of the exact gem that was cleared. The board
+	# model has already refilled this cell, so this overlay lets the player
+	# see the original gem itself burst instead of only seeing particles.
+	var burst_gem: GemTile.GemPainter = source_tile.painter.duplicate() as GemTile.GemPainter
+	burst_gem.set_visual(
+		kind,
+		base_color,
+		true,
+		int(cleared.get("special", GameState.SPECIAL_NONE)),
+		int(cleared.get("chain", 0)),
+		int(cleared.get("ice", 0))
+	)
+	burst_gem.position = source_tile.position
+	burst_gem.size = source_tile.size
+	burst_gem.pivot_offset = source_tile.size * 0.5
+	burst_gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	burst_gem.z_index = 27
+	grid.add_child(burst_gem)
+	var burst_tween := create_tween()
+	burst_tween.set_parallel(true)
+	burst_tween.tween_property(burst_gem, "scale", Vector2(1.48, 1.48), 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	burst_tween.tween_property(burst_gem, "rotation", 0.32, 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	burst_tween.tween_property(burst_gem, "modulate:a", 0.0, 0.30).set_delay(0.06)
+	burst_tween.chain().tween_callback(burst_gem.queue_free)
 
-		# A brief central sparkle marks the exact cell that was cleared.
-		var sparkle := ColorRect.new()
-		sparkle.color = base_color.lightened(0.65)
-		sparkle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sparkle.position = center - Vector2.ONE * radius * 0.28
-		sparkle.size = Vector2.ONE * radius * 0.56
-		sparkle.z_index = 26
-		grid.add_child(sparkle)
-		var sparkle_tween := create_tween()
-		sparkle_tween.set_parallel(true)
-		sparkle_tween.tween_property(sparkle, "scale", Vector2(2.8, 2.8), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		sparkle_tween.tween_property(sparkle, "modulate:a", 0.0, 0.22)
-		sparkle_tween.chain().tween_callback(sparkle.queue_free)
+	# Expanding outline gives a clear impact cue without flashing the screen.
+	var ring := Line2D.new()
+	var ring_points := PackedVector2Array()
+	for point_index in range(25):
+		var angle := TAU * float(point_index) / 24.0
+		ring_points.append(Vector2(cos(angle), sin(angle)) * radius)
+	ring.points = ring_points
+	ring.position = center
+	ring.width = maxf(2.0, source_tile.size.x * 0.045)
+	ring.default_color = base_color.lightened(0.48)
+	ring.z_index = 24
+	grid.add_child(ring)
+	ring.scale = Vector2(0.45, 0.45)
+	var ring_tween := create_tween()
+	ring_tween.set_parallel(true)
+	ring_tween.tween_property(ring, "scale", Vector2(2.7, 2.7), 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	ring_tween.tween_property(ring, "modulate:a", 0.0, 0.34)
+	ring_tween.chain().tween_callback(ring.queue_free)
+
+	# Six coloured crystal shards burst outward from the cleared gem.
+	for shard_index in range(6):
+		var angle := TAU * float(shard_index) / 6.0 - PI * 0.5
+		var direction := Vector2(cos(angle), sin(angle))
+		var shard := Polygon2D.new()
+		shard.polygon = PackedVector2Array([
+			Vector2(0.0, -radius * 0.55),
+			Vector2(radius * 0.28, radius * 0.18),
+			Vector2(-radius * 0.24, radius * 0.22)
+		])
+		shard.color = base_color.lightened(0.18 if shard_index % 2 == 0 else 0.42)
+		shard.position = center
+		shard.z_index = 25
+		grid.add_child(shard)
+		var shard_tween := create_tween()
+		shard_tween.set_parallel(true)
+		shard_tween.tween_property(shard, "position", center + direction * source_tile.size.x * 0.40, 0.38).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		shard_tween.tween_property(shard, "rotation", direction.angle() + 1.8, 0.38)
+		shard_tween.tween_property(shard, "scale", Vector2(0.18, 0.18), 0.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		shard_tween.tween_property(shard, "modulate:a", 0.0, 0.38)
+		shard_tween.chain().tween_callback(shard.queue_free)
+
+	# A brief central sparkle marks the exact cell that was cleared.
+	var sparkle := ColorRect.new()
+	sparkle.color = base_color.lightened(0.65)
+	sparkle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sparkle.position = center - Vector2.ONE * radius * 0.28
+	sparkle.size = Vector2.ONE * radius * 0.56
+	sparkle.z_index = 26
+	grid.add_child(sparkle)
+	var sparkle_tween := create_tween()
+	sparkle_tween.set_parallel(true)
+	sparkle_tween.tween_property(sparkle, "scale", Vector2(2.8, 2.8), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	sparkle_tween.tween_property(sparkle, "modulate:a", 0.0, 0.22)
+	sparkle_tween.chain().tween_callback(sparkle.queue_free)
+
 
 
 func _special_cell_center(index: int) -> Vector2:
