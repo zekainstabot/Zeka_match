@@ -399,11 +399,11 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 		for i in range(tile_buttons.size()):
 			if not game.is_cell_active(i):
 				continue
+			# Animate only when the gem itself changed position/type. Changes to
+			# chain or ice overlays must never make an otherwise stationary gem move.
 			var changed: bool = _previous_cells.size() == tile_buttons.size() and (
 				_previous_cells[i] != game.cells[i]
 				or _previous_specials[i] != game.special_types[i]
-				or _previous_chains[i] != game.chain_layers[i]
-				or _previous_ice[i] != game.ice_layers[i]
 			)
 			if not _animate_all_tiles and not changed:
 				continue
