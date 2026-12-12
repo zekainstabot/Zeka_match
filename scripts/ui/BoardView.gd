@@ -36,6 +36,8 @@ var _tile_visual_cache: Array[String] = []
 var _tile_visual_update_count: int = 0
 var _animate_all_tiles: bool = false
 var _previous_shuffle_count: int = 0
+var _gravity_source_by_destination: Dictionary = {}
+var _spawned_cell_lookup: Dictionary = {}
 var _drag_start_index: int = -1
 var _drag_start_position: Vector2 = Vector2.ZERO
 var _suppress_next_pressed: bool = false
@@ -321,6 +323,12 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			)
 	if not animate_swap_pair:
 		swap_pair.clear()
+	_gravity_source_by_destination.clear()
+	for movement in game.last_gravity_movements:
+		_gravity_source_by_destination[int(movement.get("to", -1))] = int(movement.get("from", -1))
+	_spawned_cell_lookup.clear()
+	for spawned_index in game.last_spawned_cells:
+		_spawned_cell_lookup[int(spawned_index)] = true
 	if animated:
 		_is_animating = true
 	if _tile_visual_cache.size() != tile_buttons.size():
@@ -425,6 +433,17 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			if swap_pair.has(i):
 				var other_index: int = swap_pair[1] if i == swap_pair[0] else swap_pair[0]
 				tile.position = tile_buttons[other_index].position
+			elif _gravity_source_by_destination.has(i):
+				var source_index := int(_gravity_source_by_destination[i])
+				tile.position = tile_buttons[source_index].position
+			elif _spawned_cell_lookup.has(i):
+				var row_for_spawn := int(i / GameState.WIDTH)
+				var col_for_spawn := i % GameState.WIDTH
+				var segment_top := row_for_spawn
+				while segment_top > 0 and game.is_cell_active((segment_top - 1) * GameState.WIDTH + col_for_spawn):
+					segment_top -= 1
+				var spawn_origin := tile_buttons[segment_top * GameState.WIDTH + col_for_spawn].position
+				tile.position = spawn_origin + Vector2(0.0, -tile.size.y * 1.05)
 			else:
 				tile.position = destination + Vector2(0.0, -tile.size.y * 0.85)
 			tween.tween_property(tile, "position", destination, duration).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
