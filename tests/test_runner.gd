@@ -436,7 +436,7 @@ func _test_board_view() -> void:
 		board.game.last_special_activations = [{"cell": 24, "type": special_type, "target": 31}]
 		board.game.last_special_clear_cells = [17, 24, 31, 38]
 		board._capture_board_state()
-		var effects_before := board._special_effect_spawn_count
+		var effects_before: int = board._special_effect_spawn_count
 		board._play_special_activation_effects()
 		_check(board._special_effect_spawn_count > effects_before, "special type %d creates a visible animated effect" % special_type)
 		if not board._special_effect_nodes.is_empty():
