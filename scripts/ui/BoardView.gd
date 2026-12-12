@@ -440,10 +440,10 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			var duration: float = 0.30 if swap_pair.has(i) else 0.34
 			if swap_pair.has(i):
 				var other_index: int = swap_pair[1] if i == swap_pair[0] else swap_pair[0]
-				tile.position = tile_buttons[other_index].position
+				tile.position = _previous_tile_positions[other_index] if _previous_tile_positions.size() == tile_buttons.size() else tile_buttons[other_index].position
 			elif _gravity_source_by_destination.has(i):
 				var source_index := int(_gravity_source_by_destination[i])
-				tile.position = tile_buttons[source_index].position
+				tile.position = _previous_tile_positions[source_index] if _previous_tile_positions.size() == tile_buttons.size() else tile_buttons[source_index].position
 			elif _spawned_cell_lookup.has(i):
 				var row_for_spawn := int(i / GameState.WIDTH)
 				var col_for_spawn := i % GameState.WIDTH
