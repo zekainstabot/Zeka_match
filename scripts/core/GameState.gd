@@ -316,18 +316,58 @@ func _would_match_at(cell_index: int) -> bool:
 	var value: int = cells[cell_index]
 	if value < 0:
 		return false
-	if col >= 2 and cells[cell_index - 1] == value and cells[cell_index - 2] == value:
+
+	# Refill runs bottom-up, so a candidate can match gems below or to its
+	# right as well as above or to its left. Count in both directions.
+	var horizontal := 1
+	for direction in [-1, 1]:
+		var scan_col := col + direction
+		while scan_col >= 0 and scan_col < WIDTH and cells[row * WIDTH + scan_col] == value:
+			horizontal += 1
+			scan_col += direction
+	if horizontal >= 3:
 		return true
-	if row >= 2 and cells[cell_index - WIDTH] == value and cells[cell_index - 2 * WIDTH] == value:
+
+	var vertical := 1
+	for direction in [-1, 1]:
+		var scan_row := row + direction
+		while scan_row >= 0 and scan_row < HEIGHT and cells[scan_row * WIDTH + col] == value:
+			vertical += 1
+			scan_row += direction
+	if vertical >= 3:
 		return true
-	if row >= 1 and col >= 1 and cells[cell_index - 1] == value and cells[cell_index - WIDTH] == value and cells[cell_index - WIDTH - 1] == value:
-		return true
-	# The final cell of a row-major X is its bottom-right diagonal.
-	if row >= 2 and col >= 2 and cells[cell_index - WIDTH - 1] == value and cells[cell_index - 2 * WIDTH - 2] == value and cells[cell_index - 2 * WIDTH] == value and cells[cell_index - 2] == value:
-		return true
+
+	# A same-colour 2x2 square is also a match in this game.
+	for top_row in range(maxi(0, row - 1), mini(row, HEIGHT - 2) + 1):
+		for left_col in range(maxi(0, col - 1), mini(col, WIDTH - 2) + 1):
+			var top_left := top_row * WIDTH + left_col
+			var top_right := top_left + 1
+			var bottom_left := top_left + WIDTH
+			var bottom_right := bottom_left + 1
+			if is_cell_active(top_left) and is_cell_active(top_right) and is_cell_active(bottom_left) and is_cell_active(bottom_right):
+				if cells[top_left] == value and cells[top_right] == value and cells[bottom_left] == value and cells[bottom_right] == value:
+					return true
+
+	# Check every X pattern that could contain this candidate, not only the
+	# bottom-right diagonal encountered during row-major initial generation.
+	for center_row in range(maxi(1, row - 1), mini(row + 1, HEIGHT - 2) + 1):
+		for center_col in range(maxi(1, col - 1), mini(col + 1, WIDTH - 2) + 1):
+			var center := center_row * WIDTH + center_col
+			var x_cells: Array[int] = [
+				center,
+				(center_row - 1) * WIDTH + center_col - 1,
+				(center_row - 1) * WIDTH + center_col + 1,
+				(center_row + 1) * WIDTH + center_col - 1,
+				(center_row + 1) * WIDTH + center_col + 1
+			]
+			var same_x := true
+			for x_index in x_cells:
+				if not is_cell_active(x_index) or cells[x_index] != value:
+					same_x = false
+					break
+			if same_x:
+				return true
 	return false
-
-
 func _find_matches() -> Array:
 	var found: Dictionary = {}
 	for row in range(HEIGHT):
