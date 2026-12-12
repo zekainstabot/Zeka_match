@@ -24,6 +24,7 @@ func _run_all() -> void:
 	_test_game_state()
 	_test_match_patterns()
 	_test_special_combinations()
+	_test_cascade_resolution()
 	_test_move_boundaries()
 	_test_gravity_metadata()
 	_test_advanced_invariants()
@@ -624,6 +625,42 @@ func _test_special_combinations() -> void:
 	var second_target := propeller_game._random_target_cell(propeller_cell, first_target)
 	_check(first_target != second_target, "propeller combo selects two distinct target cells")
 	_check(propeller_game.is_cell_active(first_target) and propeller_game.is_cell_active(second_target), "propeller combo targets are active board cells")
+
+
+func _test_cascade_resolution() -> void:
+	# Removing one gem makes the gem above it fall into a horizontal triple.
+	# This verifies that the resolver checks the board again after each fall.
+	var cascade := GameState.new()
+	cascade.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			var index := row * GameState.WIDTH + col
+			cascade.cells[index] = (row * 2 + col * 2) % GameState.KIND_COUNT
+			cascade.special_types[index] = GameState.SPECIAL_NONE
+
+	var falling_source := 3 * GameState.WIDTH + 3
+	var first_clear := 4 * GameState.WIDTH + 3
+	cascade.cells[4 * GameState.WIDTH + 2] = 2
+	cascade.cells[4 * GameState.WIDTH + 3] = 0
+	cascade.cells[4 * GameState.WIDTH + 4] = 2
+	cascade.cells[falling_source] = 2
+	var unaffected_before: Array[int] = []
+	for row in range(GameState.HEIGHT):
+		for col in [0, 1, 5, 6]:
+			unaffected_before.append(cascade.cells[row * GameState.WIDTH + col])
+
+	var first_clear_lookup: Dictionary = {first_clear: true}
+	cascade._clear_cells_and_apply_gravity(first_clear_lookup, [])
+	_check(cascade.cells[4 * GameState.WIDTH + 3] == 2, "first gravity pass drops the intended gem into the cascade row")
+	_check(cascade._find_matches().has(4 * GameState.WIDTH + 2), "gravity-created horizontal match is detected")
+
+	cascade._resolve_all_matches()
+	_check(cascade._find_matches().is_empty(), "cascade resolver continues until no automatic matches remain")
+	var unaffected_after: Array[int] = []
+	for row in range(GameState.HEIGHT):
+		for col in [0, 1, 5, 6]:
+			unaffected_after.append(cascade.cells[row * GameState.WIDTH + col])
+	_check(unaffected_after == unaffected_before, "cascade resolution never changes columns outside the cascade footprint")
 
 
 func _test_advanced_invariants() -> void:
