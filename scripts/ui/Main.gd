@@ -240,6 +240,7 @@ func _show_finish_banner(won: bool) -> void:
 	tween.tween_property(banner, "rotation_degrees", -7.0, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tween.chain().tween_property(banner, "rotation_degrees", 7.0, 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.chain().tween_property(banner, "rotation_degrees", 0.0, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await tween.finished
 	await get_tree().create_timer(1.25).timeout
 	var fade := create_tween()
 	fade.set_parallel(true)
