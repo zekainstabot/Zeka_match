@@ -598,6 +598,12 @@ func _expand_special_effects(clear_lookup: Dictionary, rainbow_kind: int) -> voi
 					_add_clear_cell(clear_lookup, queue, cell_index)
 		elif special_type == SPECIAL_PROPELLER:
 			var target_cell := _random_target_cell(index)
+			for activation_index in range(last_special_activations.size()):
+				if int(last_special_activations[activation_index].get("cell", -1)) == index:
+					var activation_event: Dictionary = last_special_activations[activation_index]
+					activation_event["target"] = target_cell
+					last_special_activations[activation_index] = activation_event
+					break
 			_add_clear_cell(clear_lookup, queue, target_cell)
 			var target_row := int(target_cell / WIDTH)
 			var target_col := target_cell % WIDTH
