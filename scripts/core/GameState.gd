@@ -207,10 +207,18 @@ func _resolve_special_swap(first: int, second: int, first_type: int, second_type
 			clear_lookup[row * WIDTH + c] = true
 		for r in range(HEIGHT):
 			clear_lookup[r * WIDTH + col] = true
+	elif SPECIAL_RAINBOW in [first_type, second_type] and other_type == SPECIAL_NONE:
+		# A rainbow gem swapped with a normal gem clears every gem of that
+		# normal gem's colour, including the rainbow gem's destination cell.
+		var target_kind := cells[other_cell]
+		for index in range(cells.size()):
+			if is_cell_active(index) and cells[index] == target_kind:
+				clear_lookup[index] = true
+		clear_lookup[rainbow_cell] = true
 	elif SPECIAL_RAINBOW in [first_type, second_type] and other_type in [SPECIAL_ROCKET_H, SPECIAL_ROCKET_V, SPECIAL_BOMB]:
 		var target_kind := cells[other_cell]
 		for index in range(cells.size()):
-			if cells[index] == target_kind:
+			if is_cell_active(index) and cells[index] == target_kind:
 				special_types[index] = other_type
 				clear_lookup[index] = true
 		clear_lookup[rainbow_cell] = true
