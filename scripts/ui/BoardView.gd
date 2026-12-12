@@ -587,7 +587,7 @@ func _spawn_special_projectile(start: Vector2, finish: Vector2, effect_color: Co
 	tween.tween_property(projectile, "rotation", TAU * 0.75, duration)
 	tween.tween_property(projectile, "scale", Vector2(0.45, 0.45), duration)
 	tween.tween_property(projectile, "modulate:a", 0.0, duration)
-	tween.chain().tween_callback(projectile.queue_free)
+	tween.chain().tween_callback(_release_special_effect.bind(projectile))
 	return projectile
 
 
@@ -609,8 +609,14 @@ func _spawn_special_blast(center: Vector2, effect_color: Color) -> Node2D:
 	tween.set_parallel(true)
 	tween.tween_property(blast, "scale", Vector2(4.0, 4.0), 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(blast, "modulate:a", 0.0, 0.42)
-	tween.chain().tween_callback(blast.queue_free)
+	tween.chain().tween_callback(_release_special_effect.bind(blast))
 	return blast
+
+
+func _release_special_effect(effect: Node2D) -> void:
+	_special_effect_nodes.erase(effect)
+	if is_instance_valid(effect):
+		effect.queue_free()
 
 
 func _special_targets(source: int, maximum: int = 3) -> Array[int]:
