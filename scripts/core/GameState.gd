@@ -37,6 +37,7 @@ var last_cleared_gems: Array[Dictionary] = []
 var last_gravity_movements: Array[Dictionary] = []
 var last_spawned_cells: Array[int] = []
 var _gravity_origin_by_cell: Array[int] = []
+var _clear_wave_index: int = 0
 
 
 func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictionary = {}) -> void:
@@ -142,6 +143,7 @@ func try_swap(first: int, second: int) -> bool:
 	last_special_activations.clear()
 	last_special_clear_cells.clear()
 	last_cleared_gems.clear()
+	_clear_wave_index = 0
 	last_gravity_movements.clear()
 	last_spawned_cells.clear()
 	_reset_gravity_origins()
@@ -174,6 +176,7 @@ func activate_propeller(propeller_cell: int, target_cell: int = -1) -> bool:
 	if special_types[propeller_cell] != SPECIAL_PROPELLER:
 		return false
 	last_cleared_gems.clear()
+	_clear_wave_index = 0
 	last_special_activations.clear()
 	last_special_clear_cells.clear()
 	last_gravity_movements.clear()
@@ -715,10 +718,12 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 		var index := int(key)
 		if is_cell_active(index):
 			if cells[index] >= 0:
-				last_cleared_gems.append({"cell": index, "kind": cells[index], "special": special_types[index]})
+				last_cleared_gems.append({"cell": index, "kind": cells[index], "special": special_types[index], "wave": _clear_wave_index})
 			cells[index] = -1
 			special_types[index] = SPECIAL_NONE
 			_gravity_origin_by_cell[index] = -1
+
+	_clear_wave_index += 1
 
 	# Only columns touched by this clear are allowed to run gravity.
 	# This prevents unrelated columns from being compacted or refilled.
