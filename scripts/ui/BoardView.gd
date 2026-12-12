@@ -522,17 +522,17 @@ func _play_match_break_effects() -> void:
 		return cell_a < cell_b
 	)
 	var previous_wave := -1
-	var within_wave_index := 0
+	var elapsed_delay := 0.0
 	for cleared in ordered_gems:
 		var wave := int(cleared.get("wave", 0))
 		if wave != previous_wave:
+			if previous_wave >= 0:
+				elapsed_delay += 0.48
 			previous_wave = wave
-			within_wave_index = 0
-		var delay := float(wave) * 0.46 + float(within_wave_index) * 0.035
-		within_wave_index += 1
 		var sequence := create_tween()
-		sequence.tween_interval(delay)
+		sequence.tween_interval(elapsed_delay)
 		sequence.tween_callback(_spawn_match_break_effect.bind(cleared))
+		elapsed_delay += 0.035
 
 func _distance_from_pending_swap(cell: int) -> int:
 	if _pending_swap.size() != 2:
