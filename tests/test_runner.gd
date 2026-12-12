@@ -511,7 +511,7 @@ func _test_board_view() -> void:
 	var previous_kind: int = board.game.cells[0]
 	board._capture_board_state()
 	board.game.cells[0] = (previous_kind + 1) % GameState.KIND_COUNT
-	board.game.last_cleared_gems = [{"cell": 0, "kind": previous_kind, "special": GameState.SPECIAL_NONE}]
+	board.game.last_cleared_gems.assign([{"cell": 0, "kind": previous_kind, "special": GameState.SPECIAL_NONE}])
 	board._refresh_board(true)
 	var effect_phase_position := changed_tile.position
 	_check(changed_tile.position.y < changed_destination.y, "refilled gem starts above its destination for falling animation")
