@@ -454,7 +454,7 @@ func _test_board_view() -> void:
 	for special_type in special_animation_types:
 		board.game.last_special_activations.clear()
 		board.game.last_special_activations.append({"cell": 24, "type": special_type, "target": 31})
-		board.game.last_special_clear_cells = [17, 24, 31, 38]
+		board.game.last_special_clear_cells.assign([17, 24, 31, 38])
 		board._capture_board_state()
 		var effects_before: int = board._special_effect_spawn_count
 		board._play_special_activation_effects()
