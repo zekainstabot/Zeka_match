@@ -566,6 +566,16 @@ func _test_special_combinations() -> void:
 	_check(rainbow_game.moves_left == moves_before - 1, "rainbow and normal combo consumes exactly one move")
 	_check(rainbow_game.cleared_by_color[4] >= expected_colour_count, "rainbow and normal combo clears every gem of the selected colour")
 
+	# A propeller combo must select two distinct targets rather than possibly
+	# choosing the same random cell twice.
+	var propeller_game := GameState.new()
+	propeller_game.start_new_game(20, {"board_shape": "square"})
+	var propeller_cell := 3 * GameState.WIDTH + 3
+	var first_target := propeller_game._random_target_cell(propeller_cell)
+	var second_target := propeller_game._random_target_cell(propeller_cell, first_target)
+	_check(first_target != second_target, "propeller combo selects two distinct target cells")
+	_check(propeller_game.is_cell_active(first_target) and propeller_game.is_cell_active(second_target), "propeller combo targets are active board cells")
+
 
 func _test_advanced_invariants() -> void:
 	# Campaign-wide integration audit: every configured stage must produce a
