@@ -23,6 +23,7 @@ func _run_all() -> void:
 	_test_campaign()
 	_test_game_state()
 	_test_match_patterns()
+	_test_special_combinations()
 	_test_move_boundaries()
 	_test_gravity_metadata()
 	_test_advanced_invariants()
@@ -540,6 +541,30 @@ func _test_board_view() -> void:
 	board.queue_free()
 	await process_frame
 
+
+
+func _test_special_combinations() -> void:
+	# A rainbow gem swapped with a normal gem must clear every gem of the
+	# normal gem's colour, not just the two swapped cells.
+	var rainbow_game := GameState.new()
+	rainbow_game.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			var index := row * GameState.WIDTH + col
+			rainbow_game.cells[index] = (row * 2 + col) % GameState.KIND_COUNT
+			rainbow_game.special_types[index] = GameState.SPECIAL_NONE
+	var rainbow_cell := 3 * GameState.WIDTH + 3
+	var normal_cell := rainbow_cell + 1
+	rainbow_game.cells[normal_cell] = 4
+	rainbow_game.special_types[rainbow_cell] = GameState.SPECIAL_RAINBOW
+	var expected_colour_count := 0
+	for kind in rainbow_game.cells:
+		if kind == 4:
+			expected_colour_count += 1
+	var moves_before := rainbow_game.moves_left
+	_check(rainbow_game.try_swap(rainbow_cell, normal_cell), "rainbow gem accepts a swap with a normal gem")
+	_check(rainbow_game.moves_left == moves_before - 1, "rainbow and normal combo consumes exactly one move")
+	_check(rainbow_game.cleared_by_color[4] >= expected_colour_count, "rainbow and normal combo clears every gem of the selected colour")
 
 
 func _test_advanced_invariants() -> void:
