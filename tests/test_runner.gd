@@ -177,6 +177,27 @@ func _test_game_state() -> void:
 	_check(objective_game.cleared_by_color[2] == 3, "clearing gems increments only the matching colour objective")
 	_check(objective_game.last_cleared_gems.size() == 3, "match resolver records every gem removed for its break animation")
 	_check(int(objective_game.last_cleared_gems[0].get("kind", -1)) == 2, "break animation metadata preserves the cleared gem colour")
+
+	# Gems cleared by later cascades must be included in the same break-animation
+	# event list, including matches formed after a refill.
+	var cascade_effect_game := GameState.new()
+	cascade_effect_game.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			cascade_effect_game.cells[row * GameState.WIDTH + col] = (row * 2 + col) % GameState.KIND_COUNT
+	cascade_effect_game.cells[6 * GameState.WIDTH + 0] = 4
+	cascade_effect_game.cells[6 * GameState.WIDTH + 1] = 4
+	cascade_effect_game.cells[6 * GameState.WIDTH + 2] = 4
+	cascade_effect_game._resolve_all_matches()
+	var cascade_cleared_count := cascade_effect_game.last_cleared_gems.size()
+	_check(cascade_cleared_count >= 3, "initial match records every gem for the break effect")
+	# A second match found by the cascade resolver appends its gems rather than
+	# replacing the first batch of visual events.
+	cascade_effect_game.cells[5 * GameState.WIDTH + 0] = 1
+	cascade_effect_game.cells[5 * GameState.WIDTH + 1] = 1
+	cascade_effect_game.cells[5 * GameState.WIDTH + 2] = 1
+	cascade_effect_game._resolve_all_matches()
+	_check(cascade_effect_game.last_cleared_gems.size() > cascade_cleared_count, "later cascade matches are also recorded for the same break animation")
 	_check(objective_game.is_objective_complete(999999), "matching the colour target completes the objective regardless of score")
 
 	# Regression: clearing one column must never alter unrelated columns.
