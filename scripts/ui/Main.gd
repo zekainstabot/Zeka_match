@@ -24,13 +24,14 @@ func _ready() -> void:
 	add_child(background)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 16)
-	margin.add_theme_constant_override("margin_right", 16)
-	margin.add_theme_constant_override("margin_top", 18)
-	margin.add_theme_constant_override("margin_bottom", 18)
+	margin.add_theme_constant_override("margin_left", 20)
+	margin.add_theme_constant_override("margin_right", 20)
+	margin.add_theme_constant_override("margin_top", 22)
+	margin.add_theme_constant_override("margin_bottom", 22)
 	add_child(margin)
 	layout = VBoxContainer.new()
-	layout.add_theme_constant_override("separation", 10)
+	layout.add_theme_constant_override("separation", 14)
+	layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	margin.add_child(layout)
 	_show_home()
 
@@ -54,9 +55,24 @@ func _make_label(value: String, size: int = 18) -> Label:
 func _make_button(value: String, callback: Callable) -> Button:
 	var button := Button.new()
 	button.text = value
-	button.custom_minimum_size = Vector2(0, 48)
+	button.custom_minimum_size = Vector2(0, 58)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_font_size_override("font_size", 17)
+	button.add_theme_font_size_override("font_size", 19)
+	button.add_theme_color_override("font_color", Color("#10152d"))
+	button.add_theme_color_override("font_hover_color", Color("#10152d"))
+	button.add_theme_color_override("font_pressed_color", Color("#10152d"))
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color("#ffd45e")
+	normal.set_corner_radius_all(18)
+	normal.set_content_margin_all(12)
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("#ffe28a")
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color("#e8b83f")
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	button.pressed.connect(callback)
 	return button
 
@@ -67,13 +83,69 @@ func _wallet_text() -> String:
 
 func _show_home() -> void:
 	_clear_layout()
+	var top_space := Control.new()
+	top_space.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_child(top_space)
+
+	var hero := PanelContainer.new()
+	hero.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hero.custom_minimum_size = Vector2(0, 410)
+	var hero_style := StyleBoxFlat.new()
+	hero_style.bg_color = Color("#1b2344")
+	hero_style.border_color = Color("#39466f")
+	hero_style.set_border_width_all(2)
+	hero_style.set_corner_radius_all(28)
+	hero_style.set_content_margin(SIDE_LEFT, 22)
+	hero_style.set_content_margin(SIDE_RIGHT, 22)
+	hero_style.set_content_margin(SIDE_TOP, 28)
+	hero_style.set_content_margin(SIDE_BOTTOM, 26)
+	hero.add_theme_stylebox_override("panel", hero_style)
+	layout.add_child(hero)
+
+	var content := VBoxContainer.new()
+	content.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.add_theme_constant_override("separation", 16)
+	hero.add_child(content)
+
+	var logo := _make_label("ZEKA MATCH", 36)
+	logo.add_theme_color_override("font_color", Color("#ffffff"))
+	content.add_child(logo)
+	var tagline := _make_label("MATCH • COMBO • WIN", 13)
+	tagline.add_theme_color_override("font_color", Color("#9eadd8"))
+	content.add_child(tagline)
+
+	var divider := ColorRect.new()
+	divider.color = Color("#56699f")
+	divider.custom_minimum_size = Vector2(72, 3)
+	divider.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	content.add_child(divider)
+
 	var current_stage := levels.unlocked_level
-	layout.add_child(_make_label("ZEKA MATCH", 34))
-	layout.add_child(_make_label("مرحله %s" % current_stage, 27))
-	wallet_label = _make_label(_wallet_text(), 17)
-	layout.add_child(wallet_label)
-	layout.add_child(_make_label("برای ادامه بازی آماده‌ای؟", 16))
-	layout.add_child(_make_button("شروع مرحله %s" % current_stage, _start_current_level))
+	var stage_caption := _make_label("مرحله", 17)
+	stage_caption.add_theme_color_override("font_color", Color("#b9c5e8"))
+	content.add_child(stage_caption)
+	var stage_number := _make_label("%s" % current_stage, 64)
+	stage_number.add_theme_color_override("font_color", Color("#ffd45e"))
+	content.add_child(stage_number)
+	var stage_hint := _make_label("آماده‌ای رکورد بعدی را ثبت کنی؟", 16)
+	content.add_child(stage_hint)
+
+	var wallet_panel := PanelContainer.new()
+	var wallet_style := StyleBoxFlat.new()
+	wallet_style.bg_color = Color("#111a35")
+	wallet_style.set_corner_radius_all(14)
+	wallet_style.set_content_margin_all(12)
+	wallet_panel.add_theme_stylebox_override("panel", wallet_style)
+	content.add_child(wallet_panel)
+	wallet_label = _make_label(_wallet_text(), 16)
+	wallet_panel.add_child(wallet_label)
+
+	var play_button := _make_button("شروع مرحله %s  ▶" % current_stage, _start_current_level)
+	content.add_child(play_button)
+
+	var bottom_space := Control.new()
+	bottom_space.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_child(bottom_space)
 
 
 func _start_current_level() -> void:
@@ -164,10 +236,18 @@ func _make_stat(caption: String, initial_value: String) -> Label:
 	var label := Label.new()
 	label.text = caption + "\n" + initial_value
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.custom_minimum_size = Vector2(0, 54)
-	label.add_theme_font_size_override("font_size", 15)
-	label.add_theme_color_override("font_color", Color.WHITE)
+	label.custom_minimum_size = Vector2(0, 68)
+	label.add_theme_font_size_override("font_size", 16)
+	label.add_theme_color_override("font_color", Color("#f4f1ff"))
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color("#1b2344")
+	panel.border_color = Color("#303e68")
+	panel.set_border_width_all(1)
+	panel.set_corner_radius_all(14)
+	panel.set_content_margin_all(8)
+	label.add_theme_stylebox_override("normal", panel)
 	return label
 
 
