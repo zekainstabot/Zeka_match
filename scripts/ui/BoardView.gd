@@ -163,6 +163,7 @@ func _perform_drag_swap(first: int, second: int) -> void:
 	_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
 	if move_succeeded:
 		_refresh_board(true, _pending_swap)
+		_play_special_activation_effects()
 	else:
 		_refresh_board(false)
 		_animate_rejected_swap(first, second)
@@ -228,6 +229,8 @@ func _on_tile_pressed(index: int) -> void:
 			_finish_level(true)
 		_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
 		_refresh_board(action_succeeded or _animate_all_tiles)
+		if action_succeeded:
+			_play_special_activation_effects()
 		if game.moves_left == 0 and not level_finished_sent:
 			_finish_level(game.is_objective_complete(target_score))
 		return
@@ -253,6 +256,8 @@ func _on_tile_pressed(index: int) -> void:
 		message_changed.emit("این جابه‌جایی ترکیبی نمی‌سازد یا یکی از مهره‌ها قفل است.")
 	_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
 	_refresh_board(move_succeeded or _animate_all_tiles, _pending_swap)
+	if move_succeeded:
+		_play_special_activation_effects()
 	if game.moves_left == 0 and not level_finished_sent:
 		_finish_level(game.is_objective_complete(target_score))
 
@@ -448,3 +453,77 @@ func _finish_level(won: bool) -> void:
 	level_finished_sent = true
 	message_changed.emit("مرحله %s با موفقیت تمام شد!" % level_number if won else "حرکت‌ها تمام شد؛ دوباره تلاش کن.")
 	level_finished.emit(won, game.score)
+
+
+func _play_special_activation_effects() -> void:
+	if game.last_special_activations.is_empty():
+		return
+	var summaries: Array[String] = []
+	for event in game.last_special_activations:
+		var source := int(event.get("cell", -1))
+		var special_type := int(event.get("type", GameState.SPECIAL_NONE))
+		if source < 0 or source >= tile_buttons.size():
+			continue
+		var row := int(source / GameState.WIDTH) + 1
+		var col := source % GameState.WIDTH + 1
+		var effect_color := Color("#fff0a8")
+		var description := "تقویت‌کننده"
+		match special_type:
+			GameState.SPECIAL_ROCKET_H:
+				effect_color = Color("#ff765f")
+				description = "موشک افقی؛ پاک‌سازی یک ردیف"
+			GameState.SPECIAL_ROCKET_V:
+				effect_color = Color("#62d9ff")
+				description = "موشک عمودی؛ پاک‌سازی یک ستون"
+			GameState.SPECIAL_RAINBOW:
+				effect_color = Color("#d6a5ff")
+				description = "گوی رنگین‌کمانی؛ پاک‌سازی مهره‌های هم‌رنگ"
+			GameState.SPECIAL_BOMB:
+				effect_color = Color("#ffbd59")
+				description = "بمب؛ انفجار محدوده اطراف"
+			GameState.SPECIAL_PROPELLER:
+				effect_color = Color("#75e8d0")
+				description = "فرفره؛ پرواز به سمت هدف و پاک‌سازی اطراف آن"
+			GameState.SPECIAL_ZEKA_GUARDIAN:
+				effect_color = Color("#ffe08a")
+				description = "نگهبان زکا؛ ضربه به حداکثر سه مانع یا خانه"
+		var source_tile: Button = tile_buttons[source]
+		_add_special_flash(source_tile.position, source_tile.size, effect_color, true)
+		summaries.append("%s از خانه %s,%s" % [description, row, col])
+
+	# Flash every cell affected by the special chain. The pattern of flashes
+	# makes the used row, column, blast area, or selected targets easy to follow.
+	for target in game.last_special_clear_cells:
+		if target < 0 or target >= tile_buttons.size():
+			continue
+		var target_tile: Button = tile_buttons[target]
+		var color := Color("#fff0a8")
+		for event in game.last_special_activations:
+			var special_type := int(event.get("type", 0))
+			match special_type:
+				GameState.SPECIAL_ROCKET_H: color = Color("#ff765f")
+				GameState.SPECIAL_ROCKET_V: color = Color("#62d9ff")
+				GameState.SPECIAL_RAINBOW: color = Color("#d6a5ff")
+				GameState.SPECIAL_BOMB: color = Color("#ffbd59")
+				GameState.SPECIAL_PROPELLER: color = Color("#75e8d0")
+				GameState.SPECIAL_ZEKA_GUARDIAN: color = Color("#ffe08a")
+		_add_special_flash(target_tile.position, target_tile.size, color, false)
+		if not summaries.is_empty():
+			message_changed.emit(" | ".join(summaries))
+
+
+func _add_special_flash(at: Vector2, dimensions: Vector2, flash_color: Color, is_source: bool) -> void:
+	var flash := ColorRect.new()
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash.position = at + dimensions * (0.08 if is_source else 0.16)
+	flash.size = dimensions * (0.84 if is_source else 0.68)
+	flash.color = flash_color
+	flash.color.a = 0.72 if is_source else 0.48
+	flash.z_index = 20
+	grid.add_child(flash)
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(flash, "modulate:a", 0.0, 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if is_source:
+		tween.tween_property(flash, "scale", Vector2(1.35, 1.35), 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.chain().tween_callback(flash.queue_free)
