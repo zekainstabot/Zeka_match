@@ -675,9 +675,10 @@ func _test_cascade_resolution() -> void:
 	var original_source := 4 * GameState.WIDTH + 3
 	var first_destination := 5 * GameState.WIDTH + 3
 	var final_destination := 6 * GameState.WIDTH + 3
+	var tracked_kind := provenance.cells[original_source]
 	var first_pass_clear: Dictionary = {first_destination: true}
 	provenance._clear_cells_and_apply_gravity(first_pass_clear, [])
-	_check(provenance.cells[first_destination] == provenance.cells[original_source], "first cascade pass moves the tracked gem into the intermediate cell")
+	_check(provenance.cells[first_destination] == tracked_kind, "first cascade pass moves the tracked gem into the intermediate cell")
 	var second_pass_clear: Dictionary = {final_destination: true}
 	provenance._clear_cells_and_apply_gravity(second_pass_clear, [])
 	_check(provenance.cells[final_destination] == (4 * 2 + 3 * 2) % GameState.KIND_COUNT, "second cascade pass moves the same survivor to its final cell")
@@ -686,7 +687,7 @@ func _test_cascade_resolution() -> void:
 	for movement in provenance.last_gravity_movements:
 		if int(movement.get("from", -1)) == original_source and int(movement.get("to", -1)) == final_destination:
 			has_original_to_final = true
-		if int(movement.get("to", -1)) == first_destination:
+		if int(movement.get("from", -1)) == original_source and int(movement.get("to", -1)) == first_destination:
 			has_stale_intermediate = true
 	_check(has_original_to_final, "cascade movement metadata maps the original source directly to the final destination")
 	_check(not has_stale_intermediate, "cascade movement metadata contains no stale intermediate destination")
