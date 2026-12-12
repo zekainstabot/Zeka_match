@@ -423,6 +423,29 @@ func _test_board_view() -> void:
 	_check(visible_count == 49, "all active square-board gems are marked visible")
 	_check(coloured_count == 49, "all board gems receive non-white colours")
 
+	# Every special type must create a visible animated projectile or blast,
+	# and its transform must change while the effect is playing.
+	var special_animation_types: Array[int] = [
+		GameState.SPECIAL_ROCKET_H, GameState.SPECIAL_ROCKET_V,
+		GameState.SPECIAL_RAINBOW, GameState.SPECIAL_BOMB,
+		GameState.SPECIAL_PROPELLER, GameState.SPECIAL_ZEKA_GUARDIAN
+	]
+	for special_type in special_animation_types:
+		board.game.last_special_activations = [{"cell": 24, "type": special_type, "target": 31}]
+		board.game.last_special_clear_cells = [17, 24, 31, 38]
+		board._capture_board_state()
+		var effects_before := board._special_effect_spawn_count
+		board._play_special_activation_effects()
+		_check(board._special_effect_spawn_count > effects_before, "special type %d creates a visible animated effect" % special_type)
+		if not board._special_effect_nodes.is_empty():
+			var animated_effect: Node2D = board._special_effect_nodes[board._special_effect_nodes.size() - 1]
+			var initial_position := animated_effect.position
+			var initial_scale := animated_effect.scale
+			await create_timer(0.10).timeout
+			_check(is_instance_valid(animated_effect) and (animated_effect.position.distance_to(initial_position) > 0.5 or animated_effect.scale.distance_to(initial_scale) > 0.01), "special type %d visibly changes position or size during animation" % special_type)
+	board.game.last_special_activations.clear()
+	board.game.last_special_clear_cells.clear()
+
 	# A simple selection change must repaint only the selected tile.
 	var updates_before: int = board._tile_visual_update_count
 	board.selected_index = 3
