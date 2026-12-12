@@ -266,6 +266,10 @@ func _on_tile_pressed(index: int) -> void:
 	if move_succeeded:
 		_play_match_break_effects()
 		_play_special_activation_effects()
+	else:
+		# Ordinary gems that do not create a match may still be nudged.
+		# The visual swap returns to its original cells and never spends a move.
+		_animate_rejected_swap(first, index)
 	if game.moves_left == 0 and not level_finished_sent:
 		_finish_level(game.is_objective_complete(target_score))
 
