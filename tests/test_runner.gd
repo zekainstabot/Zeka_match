@@ -208,8 +208,8 @@ func _test_game_state() -> void:
 	for row in range(GameState.HEIGHT):
 		for col in range(GameState.WIDTH):
 			refill_match_game.cells[row * GameState.WIDTH + col] = (row * 2 + col) % GameState.KIND_COUNT
+	refill_match_game.cells[0 * GameState.WIDTH + 6] = 2
 	refill_match_game.cells[1 * GameState.WIDTH + 6] = 2
-	refill_match_game.cells[2 * GameState.WIDTH + 6] = 2
 	seed(12345)
 	var expected_refill_kind := randi_range(0, GameState.KIND_COUNT - 1)
 	seed(12345)
