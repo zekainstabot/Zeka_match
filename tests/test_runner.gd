@@ -433,6 +433,17 @@ func _test_board_view() -> void:
 	_check(visible_count == 49, "all active square-board gems are marked visible")
 	_check(coloured_count == 49, "all board gems receive non-white colours")
 
+	# Provenance and refill metadata must trigger movement even when the final
+	# gem happens to have the same colour/special type as the old tile there.
+	board._previous_cells = board.game.cells.duplicate()
+	board._previous_specials = board.game.special_types.duplicate()
+	board._gravity_source_by_destination[0] = 1
+	_check(board._tile_needs_movement_animation(0), "a provenance-tracked gem animates even when its displayed colour is unchanged")
+	board._gravity_source_by_destination.clear()
+	board._spawned_cell_lookup[0] = true
+	_check(board._tile_needs_movement_animation(0), "a newly spawned gem animates even when it matches the previous cell colour")
+	board._spawned_cell_lookup.clear()
+
 	# Every special type must create a visible animated projectile or blast,
 	# and its transform must change while the effect is playing.
 	var special_animation_types: Array[int] = [
@@ -500,8 +511,12 @@ func _test_board_view() -> void:
 	var previous_kind: int = board.game.cells[0]
 	board._capture_board_state()
 	board.game.cells[0] = (previous_kind + 1) % GameState.KIND_COUNT
+	board.game.last_cleared_gems = [{"cell": 0, "kind": previous_kind, "special": GameState.SPECIAL_NONE}]
 	board._refresh_board(true)
+	var effect_phase_position := changed_tile.position
 	_check(changed_tile.position.y < changed_destination.y, "refilled gem starts above its destination for falling animation")
+	await create_timer(0.12).timeout
+	_check(changed_tile.position.distance_to(effect_phase_position) < 0.5, "gem fall waits while the clear-break effect plays")
 	_check(not changed_tile.disabled, "active falling gem remains enabled to preserve its normal visual state")
 	var falling_colour: Color = changed_tile.painter.gem_color
 	_check(falling_colour != Color.WHITE and falling_colour.a > 0.99, "falling gem keeps a visible assigned colour during animation")
