@@ -114,6 +114,21 @@ func _test_game_state() -> void:
 	_check(accepted, "hinted legal swap is accepted")
 	_check(game.moves_left == moves_before - 1, "legal swap consumes exactly one move")
 	_check(game.cells.size() == 49, "board keeps its fixed cell array after a match")
+
+	# Regression: after swapping into a horizontal triple, the non-matching
+	# gem must keep its original colour in the cell the player moved it to.
+	var survivor_game = GameState.new()
+	survivor_game.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			survivor_game.cells[row * GameState.WIDTH + col] = (row * 2 + col) % GameState.KIND_COUNT
+	survivor_game.cells[3 * GameState.WIDTH + 0] = 0
+	survivor_game.cells[3 * GameState.WIDTH + 1] = 0
+	survivor_game.cells[3 * GameState.WIDTH + 2] = 1
+	survivor_game.cells[3 * GameState.WIDTH + 3] = 0
+	var survivor_swap_ok := survivor_game.try_swap(3 * GameState.WIDTH + 2, 3 * GameState.WIDTH + 3)
+	_check(survivor_swap_ok, "swap that creates a three-gem match is accepted")
+	_check(survivor_game.cells[3 * GameState.WIDTH + 3] == 1, "the swapped-out non-matching gem keeps its original colour")
 	var objective_game = GameState.new()
 	objective_game.start_new_game(20, {"goal_color": 2, "goal_color_count": 3})
 	objective_game.cells = [2, 2, 2] + objective_game.cells.slice(3)
