@@ -417,16 +417,18 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 	if animated:
 		var tween := create_tween().set_parallel(true)
 		var animated_count := 0
+		# Let clear/special effects read before the surviving gems begin to fall.
+		var effect_lead_in := 0.0
+		if not game.last_special_activations.is_empty():
+			effect_lead_in = 0.55
+		elif not game.last_cleared_gems.is_empty():
+			effect_lead_in = 0.38
 		for i in range(tile_buttons.size()):
 			if not game.is_cell_active(i):
 				continue
 			# Animate only when the gem itself changed position/type. Changes to
 			# chain or ice overlays must never make an otherwise stationary gem move.
-			var changed: bool = _previous_cells.size() == tile_buttons.size() and (
-				_previous_cells[i] != game.cells[i]
-				or _previous_specials[i] != game.special_types[i]
-			)
-			if not _animate_all_tiles and not changed:
+			if not _tile_needs_movement_animation(i):
 				continue
 			var tile: Button = tile_buttons[i]
 			var destination: Vector2 = tile.position
@@ -436,7 +438,7 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			tile.scale = Vector2.ONE
 			var row: int = int(i / GameState.WIDTH)
 			var column: int = i % GameState.WIDTH
-			var delay: float = float(column) * 0.025 + float(row) * 0.004
+			var delay: float = effect_lead_in + float(column) * 0.025 + float(row) * 0.004
 			var duration: float = 0.30 if swap_pair.has(i) else 0.34
 			if swap_pair.has(i):
 				var other_index: int = swap_pair[1] if i == swap_pair[0] else swap_pair[0]
@@ -466,6 +468,21 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 		else:
 			tween.kill()
 			_finish_board_animation()
+
+
+func _tile_needs_movement_animation(index: int) -> bool:
+	if index < 0 or index >= tile_buttons.size():
+		return false
+	if _animate_all_tiles or _gravity_source_by_destination.has(index) or _spawned_cell_lookup.has(index):
+		return true
+	return (
+		_previous_cells.size() == tile_buttons.size()
+		and _previous_specials.size() == tile_buttons.size()
+		and (
+			_previous_cells[index] != game.cells[index]
+			or _previous_specials[index] != game.special_types[index]
+		)
+	)
 
 
 func _finish_board_animation() -> void:
