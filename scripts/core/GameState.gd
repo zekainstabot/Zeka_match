@@ -33,6 +33,8 @@ var goal_color_count: int = 0
 var cleared_by_color: Array[int] = []
 var last_special_activations: Array[Dictionary] = []
 var last_special_clear_cells: Array[int] = []
+var last_gravity_movements: Array[Dictionary] = []
+var last_spawned_cells: Array[int] = []
 
 
 func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictionary = {}) -> void:
@@ -42,6 +44,8 @@ func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictiona
 	goal_color_count = maxi(1, int(level_config.get("goal_color_count", 8)))
 	cleared_by_color.resize(KIND_COUNT)
 	cleared_by_color.fill(0)
+	last_gravity_movements.clear()
+	last_spawned_cells.clear()
 	moves_left = maxi(1, starting_moves)
 	chains_cleared = 0
 	ice_cleared = 0
@@ -134,6 +138,8 @@ func try_swap(first: int, second: int) -> bool:
 		return false
 	last_special_activations.clear()
 	last_special_clear_cells.clear()
+	last_gravity_movements.clear()
+	last_spawned_cells.clear()
 	var first_special := special_types[first]
 	var second_special := special_types[second]
 	_swap_cells(first, second)
@@ -158,6 +164,8 @@ func activate_propeller(propeller_cell: int, target_cell: int = -1) -> bool:
 		return false
 	last_special_activations.clear()
 	last_special_clear_cells.clear()
+	last_gravity_movements.clear()
+	last_spawned_cells.clear()
 	if target_cell < 0 or target_cell >= cells.size() or not is_cell_active(target_cell):
 		target_cell = _random_target_cell(propeller_cell)
 	moves_left -= 1
@@ -703,16 +711,25 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 			var segment_top := row + 1
 			var falling_cells: Array[int] = []
 			var falling_specials: Array[int] = []
+			var falling_sources: Array[int] = []
 			for read_row in range(segment_bottom, segment_top - 1, -1):
 				var source_index := read_row * WIDTH + col
 				if cells[source_index] >= 0:
 					falling_cells.append(cells[source_index])
 					falling_specials.append(special_types[source_index])
+					falling_sources.append(source_index)
 			var write_row := segment_bottom
 			for piece_index in range(falling_cells.size()):
 				var target_index := write_row * WIDTH + col
 				cells[target_index] = falling_cells[piece_index]
 				special_types[target_index] = falling_specials[piece_index]
+				if falling_sources[piece_index] != target_index:
+					last_gravity_movements.append({
+						"from": falling_sources[piece_index],
+						"to": target_index,
+						"kind": falling_cells[piece_index],
+						"special": falling_specials[piece_index]
+					})
 				write_row -= 1
 			# Only the newly exposed spaces at the top receive new gems.
 			while write_row >= segment_top:
@@ -721,6 +738,7 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 				# cascade resolver detects and clears it; never reroll to avoid it.
 				cells[refill_index] = randi_range(0, KIND_COUNT - 1)
 				special_types[refill_index] = SPECIAL_NONE
+				last_spawned_cells.append(refill_index)
 				write_row -= 1
 	for index in range(cells.size()):
 		if not is_cell_active(index):
