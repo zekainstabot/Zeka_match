@@ -473,6 +473,21 @@ func _test_board_view() -> void:
 	board._refresh_board(true)
 	_check(overlay_tile.position == overlay_position, "changing a chain overlay never moves its unchanged gem")
 	_check(not board._is_animating, "overlay-only update does not start a gem movement animation")
+	_check(overlay_tile.painter.chain_layer == 1, "board passes the chain layer to the gem painter")
+	_check(overlay_tile.text.is_empty(), "chain appearance is drawn as links instead of a text symbol")
+	_check(overlay_tile.painter.show_gem, "a chained tile still displays its original coloured gem")
+
+	# Ice must visibly cover the entire gem tile with a frosted casing and
+	# cracks, while preserving the underlying gem colour and shape.
+	var frozen_tile: Button = board.tile_buttons[2]
+	var frozen_position: Vector2 = frozen_tile.position
+	board._capture_board_state()
+	board.game.ice_layers[2] = 1
+	board._refresh_board(true)
+	_check(frozen_tile.painter.ice_layer == 1, "board passes the ice layer to the gem painter")
+	_check(frozen_tile.position == frozen_position and not board._is_animating, "adding ice never moves the frozen gem")
+	_check(frozen_tile.painter.show_gem and frozen_tile.painter.gem_color == TILE_COLORS[board.game.cells[2]], "frozen casing preserves the gem underneath")
+	_check(frozen_tile.text.is_empty(), "ice casing is drawn over the tile instead of using a tiny text badge")
 
 	# Regression test: a refill must not flash/fade the whole board.
 	var changed_tile: Button = board.tile_buttons[0]
