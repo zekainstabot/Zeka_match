@@ -263,6 +263,15 @@ func _test_board_view() -> void:
 	board._refresh_board()
 	_check(board._tile_visual_update_count - updates_before == 1, "clearing selection updates only the previous tile")
 
+	# Changing only a chain/ice overlay must not animate the gem itself.
+	var overlay_tile: Button = board.tile_buttons[1]
+	var overlay_position: Vector2 = overlay_tile.position
+	board._capture_board_state()
+	board.game.chain_layers[1] += 1
+	board._refresh_board(true)
+	_check(overlay_tile.position == overlay_position, "changing a chain overlay never moves its unchanged gem")
+	_check(not board._is_animating, "overlay-only update does not start a gem movement animation")
+
 	# Regression test: a refill must not flash/fade the whole board.
 	var changed_tile: Button = board.tile_buttons[0]
 	var steady_tile: Button = board.tile_buttons[1]
