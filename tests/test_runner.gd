@@ -59,6 +59,22 @@ func _test_game_state() -> void:
 	game.start_new_game(20, {"board_shape": "square"})
 	_check(game.cells.size() == GameState.WIDTH * GameState.HEIGHT, "board has 49 cells")
 	_check(game._find_matches().is_empty(), "new board starts without automatic matches")
+
+	# Refill may run bottom-up, so candidate validation must inspect the
+	# already occupied cells below and to the right as well.
+	var refill_probe = GameState.new()
+	refill_probe.start_new_game(20, {"board_shape": "square"})
+	refill_probe.cells.fill(-1)
+	var refill_candidate := 3 * GameState.WIDTH + 3
+	refill_probe.cells[refill_candidate] = 2
+	refill_probe.cells[4 * GameState.WIDTH + 3] = 2
+	refill_probe.cells[5 * GameState.WIDTH + 3] = 2
+	_check(refill_probe._would_match_at(refill_candidate), "refill rejects a vertical triple extending below the new gem")
+	refill_probe.cells.fill(-1)
+	refill_probe.cells[refill_candidate] = 3
+	refill_probe.cells[refill_candidate + 1] = 3
+	refill_probe.cells[refill_candidate + 2] = 3
+	_check(refill_probe._would_match_at(refill_candidate), "refill rejects a horizontal triple extending to the right")
 	_check(game.goal_color_count == 8 and game.cleared_by_color.size() == GameState.KIND_COUNT, "game state loads its fixed colour objective")
 	_check(not game.is_objective_complete(0), "stage cannot finish before its colour objective is met")
 	_check(game.has_possible_moves(), "new board has at least one valid move")
