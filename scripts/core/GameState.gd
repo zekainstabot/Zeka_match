@@ -168,6 +168,9 @@ func activate_propeller(propeller_cell: int, target_cell: int = -1) -> bool:
 	for row in range(maxi(0, target_row - 1), mini(HEIGHT, target_row + 2)):
 		for col in range(maxi(0, target_col - 1), mini(WIDTH, target_col + 2)):
 			clear_lookup[row * WIDTH + col] = true
+	# Record the propeller before consuming it so the board can animate
+	# its launch point and the area it selected.
+	last_special_activations.append({"cell": propeller_cell, "type": SPECIAL_PROPELLER, "target": target_cell})
 	# Prevent the propeller from choosing a second, random target.
 	special_types[propeller_cell] = SPECIAL_NONE
 	_expand_special_effects(clear_lookup, -1)
