@@ -662,6 +662,35 @@ func _test_cascade_resolution() -> void:
 			unaffected_after.append(cascade.cells[row * GameState.WIDTH + col])
 	_check(unaffected_after == unaffected_before, "cascade resolution never changes columns outside the cascade footprint")
 
+	# A survivor can fall again when a later cascade clears the blocker below
+	# it. Animation metadata must retain its original source, not the
+	# intermediate cell from the first gravity pass.
+	var provenance := GameState.new()
+	provenance.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			var index := row * GameState.WIDTH + col
+			provenance.cells[index] = (row * 2 + col * 2) % GameState.KIND_COUNT
+			provenance.special_types[index] = GameState.SPECIAL_NONE
+	var original_source := 4 * GameState.WIDTH + 3
+	var first_destination := 5 * GameState.WIDTH + 3
+	var final_destination := 6 * GameState.WIDTH + 3
+	var first_pass_clear: Dictionary = {first_destination: true}
+	provenance._clear_cells_and_apply_gravity(first_pass_clear, [])
+	_check(provenance.cells[first_destination] == provenance.cells[original_source], "first cascade pass moves the tracked gem into the intermediate cell")
+	var second_pass_clear: Dictionary = {final_destination: true}
+	provenance._clear_cells_and_apply_gravity(second_pass_clear, [])
+	_check(provenance.cells[final_destination] == (4 * 2 + 3 * 2) % GameState.KIND_COUNT, "second cascade pass moves the same survivor to its final cell")
+	var has_original_to_final := false
+	var has_stale_intermediate := false
+	for movement in provenance.last_gravity_movements:
+		if int(movement.get("from", -1)) == original_source and int(movement.get("to", -1)) == final_destination:
+			has_original_to_final = true
+		if int(movement.get("to", -1)) == first_destination:
+			has_stale_intermediate = true
+	_check(has_original_to_final, "cascade movement metadata maps the original source directly to the final destination")
+	_check(not has_stale_intermediate, "cascade movement metadata contains no stale intermediate destination")
+
 
 func _test_advanced_invariants() -> void:
 	# Campaign-wide integration audit: every configured stage must produce a
