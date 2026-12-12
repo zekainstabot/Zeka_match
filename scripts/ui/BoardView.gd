@@ -489,6 +489,24 @@ func _play_special_activation_effects() -> void:
 				description = "نگهبان زکا؛ ضربه به حداکثر سه مانع یا خانه"
 		var source_tile: Button = tile_buttons[source]
 		_add_special_flash(source_tile.position, source_tile.size, effect_color, true)
+		if special_type == GameState.SPECIAL_PROPELLER and event.has("target"):
+			var target_index := int(event.get("target", -1))
+			if target_index >= 0 and target_index < tile_buttons.size():
+				var destination_tile: Button = tile_buttons[target_index]
+				_add_special_flash(destination_tile.position, destination_tile.size, effect_color, true)
+				var flight_path := Line2D.new()
+				flight_path.points = PackedVector2Array([
+					source_tile.position + source_tile.size * 0.5,
+					destination_tile.position + destination_tile.size * 0.5
+				])
+				flight_path.width = 6.0
+				flight_path.default_color = effect_color
+				flight_path.z_index = 19
+				flight_path.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				grid.add_child(flight_path)
+				var flight_tween := create_tween()
+				flight_tween.tween_property(flight_path, "modulate:a", 0.0, 0.42)
+				flight_tween.tween_callback(flight_path.queue_free)
 		summaries.append("%s از خانه %s,%s" % [description, row, col])
 
 	# Flash every cell affected by the special chain. The pattern of flashes
