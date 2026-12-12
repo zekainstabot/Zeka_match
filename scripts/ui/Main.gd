@@ -194,12 +194,67 @@ func _on_shuffle_pressed() -> void:
 
 
 func _on_level_finished(won: bool, final_score: int) -> void:
+	var reward: Dictionary = {}
+	if won:
+		reward = levels.complete_level(current_level, final_score)
+	await _show_finish_banner(won)
+	_show_level_result(won, final_score, reward)
+
+
+func _show_finish_banner(won: bool) -> void:
+	var overlay := Control.new()
+	overlay.name = "LevelFinishOverlay"
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(overlay)
+
+	var shade := ColorRect.new()
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.color = Color(0.02, 0.025, 0.07, 0.0)
+	overlay.add_child(shade)
+
+	var banner := Label.new()
+	banner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	banner.text = "WIN!" if won else "LOSE!"
+	banner.add_theme_font_size_override("font_size", 82)
+	banner.add_theme_color_override("font_color", Color("#ffe36e") if won else Color("#ff526b"))
+	banner.add_theme_color_override("font_outline_color", Color("#633f12") if won else Color("#650d28"))
+	banner.add_theme_constant_override("outline_size", 9)
+	banner.add_theme_constant_override("shadow_offset_x", 3)
+	banner.add_theme_constant_override("shadow_offset_y", 5)
+	banner.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	banner.scale = Vector2(0.25, 0.25)
+	banner.modulate.a = 0.0
+	overlay.add_child(banner)
+
+	await get_tree().process_frame
+	banner.pivot_offset = banner.size * 0.5
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(shade, "color:a", 0.58, 0.22)
+	tween.tween_property(banner, "modulate:a", 1.0, 0.18)
+	tween.tween_property(banner, "scale", Vector2(1.12, 1.12), 0.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.chain().tween_property(banner, "scale", Vector2(1.0, 1.0), 0.16).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(banner, "rotation_degrees", -7.0, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.chain().tween_property(banner, "rotation_degrees", 7.0, 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.chain().tween_property(banner, "rotation_degrees", 0.0, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await get_tree().create_timer(1.25).timeout
+	var fade := create_tween()
+	fade.set_parallel(true)
+	fade.tween_property(banner, "modulate:a", 0.0, 0.3)
+	fade.tween_property(shade, "color:a", 0.0, 0.3)
+	await fade.finished
+	overlay.queue_free()
+
+
+func _show_level_result(won: bool, final_score: int, reward: Dictionary) -> void:
 	_clear_layout()
 	layout.add_child(_make_label("ZEKA MATCH", 30))
 	wallet_label = _make_label(_wallet_text(), 16)
 	layout.add_child(wallet_label)
 	if won:
-		var reward: Dictionary = levels.complete_level(current_level, final_score)
 		layout.add_child(_make_label("مرحله با موفقیت تمام شد!", 23))
 		layout.add_child(_make_label("امتیاز نهایی: %s" % final_score, 17))
 		var reward_text := "+%s سکه" % reward.coins
@@ -207,7 +262,7 @@ func _on_level_finished(won: bool, final_score: int) -> void:
 			reward_text += "   |   +۱ زکا کوین"
 		else:
 			reward_text += "   |   بدون جایزهٔ تکراری"
-		layout.add_child(_make_label("مرحله تکمیل شد!\n%s" % reward_text, 19))
+		layout.add_child(_make_label("مرحله تکمیل شد!\\n%s" % reward_text, 19))
 		if current_level < levels.get_level_count():
 			layout.add_child(_make_button("مرحله بعدی", _start_level.bind(current_level + 1)))
 	else:
