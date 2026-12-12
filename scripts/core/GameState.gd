@@ -173,6 +173,7 @@ func activate_propeller(propeller_cell: int, target_cell: int = -1) -> bool:
 		return false
 	if special_types[propeller_cell] != SPECIAL_PROPELLER:
 		return false
+	last_cleared_gems.clear()
 	last_special_activations.clear()
 	last_special_clear_cells.clear()
 	last_gravity_movements.clear()
