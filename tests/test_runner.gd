@@ -588,6 +588,33 @@ func _test_special_combinations() -> void:
 	_check(rainbow_game.moves_left == moves_before - 1, "rainbow and normal combo consumes exactly one move")
 	_check(rainbow_game.cleared_by_color[4] >= expected_colour_count, "rainbow and normal combo clears every gem of the selected colour")
 
+	# A real legal swap must not mutate any column outside the swap/match
+	# footprint. This catches accidental whole-board compaction or reshuffling.
+	var isolation_game := GameState.new()
+	isolation_game.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			var index := row * GameState.WIDTH + col
+			isolation_game.cells[index] = (row * 2 + col * 2) % GameState.KIND_COUNT
+			isolation_game.special_types[index] = GameState.SPECIAL_NONE
+	isolation_game.cells[3 * GameState.WIDTH] = 4
+	isolation_game.cells[3 * GameState.WIDTH + 1] = 1
+	isolation_game.cells[3 * GameState.WIDTH + 2] = 4
+	isolation_game.cells[3 * GameState.WIDTH + 3] = 4
+	isolation_game.cells[3 * GameState.WIDTH + 4] = 2
+	_check(isolation_game._find_matches().is_empty(), "isolated swap fixture begins without existing matches")
+	var untouched_columns_before: Array[int] = []
+	for row in range(GameState.HEIGHT):
+		for col in range(4, GameState.WIDTH):
+			untouched_columns_before.append(isolation_game.cells[row * GameState.WIDTH + col])
+	var isolation_move_accepted := isolation_game.try_swap(3 * GameState.WIDTH, 3 * GameState.WIDTH + 1)
+	_check(isolation_move_accepted, "controlled swap creates the intended three-gem match")
+	var untouched_columns_after: Array[int] = []
+	for row in range(GameState.HEIGHT):
+		for col in range(4, GameState.WIDTH):
+			untouched_columns_after.append(isolation_game.cells[row * GameState.WIDTH + col])
+	_check(untouched_columns_after == untouched_columns_before, "successful match leaves every unrelated column byte-for-byte unchanged")
+
 	# A propeller combo must select two distinct targets rather than possibly
 	# choosing the same random cell twice.
 	var propeller_game := GameState.new()
