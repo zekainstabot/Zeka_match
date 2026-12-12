@@ -202,7 +202,23 @@ func _test_game_state() -> void:
 			existing_gems_fell_in_order = false
 	_check(existing_gems_fell_in_order, "existing gems fall down in their original order within the cleared column")
 	_check(gravity_game.cells[6] >= 0 and gravity_game.cells[6] < GameState.KIND_COUNT, "a new gem enters only at the top of the cleared column")
-	_check(gravity_game._find_matches().is_empty(), "column refill avoids creating an automatic match")
+	# Refill may intentionally create a match; the cascade resolver owns it.
+	var refill_match_game := GameState.new()
+	refill_match_game.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			refill_match_game.cells[row * GameState.WIDTH + col] = (row * 2 + col) % GameState.KIND_COUNT
+	refill_match_game.cells[1 * GameState.WIDTH + 6] = 2
+	refill_match_game.cells[2 * GameState.WIDTH + 6] = 2
+	seed(12345)
+	var expected_refill_kind := randi_range(0, GameState.KIND_COUNT - 1)
+	seed(12345)
+	refill_match_game.cells[6 * GameState.WIDTH + 6] = -1
+	refill_match_game._clear_cells_and_apply_gravity({6 * GameState.WIDTH + 6: true}, [])
+	if expected_refill_kind == 2:
+		_check(refill_match_game._find_matches().size() >= 3, "random refill is allowed to create a match")
+	else:
+		_check(refill_match_game.cells[0 * GameState.WIDTH + 6] == expected_refill_kind, "refill uses the single random gem without rerolling")
 
 	# Two removals in one column must pull every surviving gem down in order.
 	var multi_game = GameState.new()
