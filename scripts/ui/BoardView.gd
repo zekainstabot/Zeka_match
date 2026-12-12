@@ -165,6 +165,7 @@ func _perform_drag_swap(first: int, second: int) -> void:
 	_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
 	if move_succeeded:
 		_refresh_board(true, _pending_swap)
+		_play_match_break_effects()
 		_play_special_activation_effects()
 	else:
 		_refresh_board(false)
@@ -232,6 +233,7 @@ func _on_tile_pressed(index: int) -> void:
 		_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
 		_refresh_board(action_succeeded or _animate_all_tiles)
 		if action_succeeded:
+			_play_match_break_effects()
 			_play_special_activation_effects()
 		if game.moves_left == 0 and not level_finished_sent:
 			_finish_level(game.is_objective_complete(target_score))
@@ -259,6 +261,7 @@ func _on_tile_pressed(index: int) -> void:
 	_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
 	_refresh_board(move_succeeded or _animate_all_tiles, _pending_swap)
 	if move_succeeded:
+		_play_match_break_effects()
 		_play_special_activation_effects()
 	if game.moves_left == 0 and not level_finished_sent:
 		_finish_level(game.is_objective_complete(target_score))
@@ -472,6 +475,78 @@ func _finish_level(won: bool) -> void:
 	level_finished_sent = true
 	message_changed.emit("مرحله %s با موفقیت تمام شد!" % level_number if won else "حرکت‌ها تمام شد؛ دوباره تلاش کن.")
 	level_finished.emit(won, game.score)
+
+
+
+func _play_match_break_effects() -> void:
+	# Animate only the gems actually removed by the resolver. The fragments
+	# live above the board controls, so falling/refilled gems remain untouched.
+	if game.last_cleared_gems.is_empty():
+		return
+	for cleared in game.last_cleared_gems:
+		var cell := int(cleared.get("cell", -1))
+		var kind := int(cleared.get("kind", 0))
+		if cell < 0 or cell >= tile_buttons.size() or kind < 0 or kind >= TILE_COLORS.size():
+			continue
+		var source_tile: Button = tile_buttons[cell]
+		var center: Vector2 = source_tile.position + source_tile.size * 0.5
+		var base_color: Color = TILE_COLORS[kind]
+		var radius: float = minf(source_tile.size.x, source_tile.size.y) * 0.12
+
+		# Expanding outline gives a clear impact cue without flashing the screen.
+		var ring := Line2D.new()
+		var ring_points := PackedVector2Array()
+		for point_index in range(25):
+			var angle := TAU * float(point_index) / 24.0
+			ring_points.append(Vector2(cos(angle), sin(angle)) * radius)
+		ring.points = ring_points
+		ring.position = center
+		ring.width = maxf(2.0, source_tile.size.x * 0.045)
+		ring.default_color = base_color.lightened(0.48)
+		ring.z_index = 24
+		grid.add_child(ring)
+		ring.scale = Vector2(0.45, 0.45)
+		var ring_tween := create_tween()
+		ring_tween.set_parallel(true)
+		ring_tween.tween_property(ring, "scale", Vector2(2.7, 2.7), 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		ring_tween.tween_property(ring, "modulate:a", 0.0, 0.34)
+		ring_tween.chain().tween_callback(ring.queue_free)
+
+		# Six coloured crystal shards burst outward from the cleared gem.
+		for shard_index in range(6):
+			var angle := TAU * float(shard_index) / 6.0 - PI * 0.5
+			var direction := Vector2(cos(angle), sin(angle))
+			var shard := Polygon2D.new()
+			shard.polygon = PackedVector2Array([
+				Vector2(0.0, -radius * 0.55),
+				Vector2(radius * 0.28, radius * 0.18),
+				Vector2(-radius * 0.24, radius * 0.22)
+			])
+			shard.color = base_color.lightened(0.18 if shard_index % 2 == 0 else 0.42)
+			shard.position = center
+			shard.z_index = 25
+			grid.add_child(shard)
+			var shard_tween := create_tween()
+			shard_tween.set_parallel(true)
+			shard_tween.tween_property(shard, "position", center + direction * source_tile.size.x * 0.40, 0.38).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			shard_tween.tween_property(shard, "rotation", direction.angle() + 1.8, 0.38)
+			shard_tween.tween_property(shard, "scale", Vector2(0.18, 0.18), 0.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+			shard_tween.tween_property(shard, "modulate:a", 0.0, 0.38)
+			shard_tween.chain().tween_callback(shard.queue_free)
+
+		# A brief central sparkle marks the exact cell that was cleared.
+		var sparkle := ColorRect.new()
+		sparkle.color = base_color.lightened(0.65)
+		sparkle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sparkle.position = center - Vector2.ONE * radius * 0.28
+		sparkle.size = Vector2.ONE * radius * 0.56
+		sparkle.z_index = 26
+		grid.add_child(sparkle)
+		var sparkle_tween := create_tween()
+		sparkle_tween.set_parallel(true)
+		sparkle_tween.tween_property(sparkle, "scale", Vector2(2.8, 2.8), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		sparkle_tween.tween_property(sparkle, "modulate:a", 0.0, 0.22)
+		sparkle_tween.chain().tween_callback(sparkle.queue_free)
 
 
 func _play_special_activation_effects() -> void:
