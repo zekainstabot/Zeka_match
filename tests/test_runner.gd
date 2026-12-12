@@ -175,6 +175,8 @@ func _test_game_state() -> void:
 	objective_game.cells = [2, 2, 2] + objective_game.cells.slice(3)
 	objective_game._clear_cells_and_apply_gravity({0: true, 1: true, 2: true}, [])
 	_check(objective_game.cleared_by_color[2] == 3, "clearing gems increments only the matching colour objective")
+	_check(objective_game.last_cleared_gems.size() == 3, "match resolver records every gem removed for its break animation")
+	_check(int(objective_game.last_cleared_gems[0].get("kind", -1)) == 2, "break animation metadata preserves the cleared gem colour")
 	_check(objective_game.is_objective_complete(999999), "matching the colour target completes the objective regardless of score")
 
 	# Regression: clearing one column must never alter unrelated columns.
