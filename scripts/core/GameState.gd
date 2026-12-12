@@ -236,8 +236,10 @@ func _resolve_special_swap(first: int, second: int, first_type: int, second_type
 		var partner_type := second_type if first_type == SPECIAL_PROPELLER else first_type
 		clear_lookup[propeller_cell] = true
 		clear_lookup[partner_cell] = true
-		clear_lookup[_random_target_cell(partner_cell)] = true
-		clear_lookup[_random_target_cell(partner_cell)] = true
+		var first_target := _random_target_cell(partner_cell)
+		var second_target := _random_target_cell(partner_cell, first_target)
+		clear_lookup[first_target] = true
+		clear_lookup[second_target] = true
 		if partner_type == SPECIAL_ROCKET_H or partner_type == SPECIAL_ROCKET_V:
 			for index in range(cells.size()):
 				if (partner_type == SPECIAL_ROCKET_H and int(index / WIDTH) == int(partner_cell / WIDTH)) or (partner_type == SPECIAL_ROCKET_V and index % WIDTH == partner_cell % WIDTH):
@@ -257,10 +259,10 @@ func _resolve_special_swap(first: int, second: int, first_type: int, second_type
 	_resolve_all_matches()
 
 
-func _random_target_cell(exclude_cell: int) -> int:
+func _random_target_cell(exclude_cell: int, second_excluded_cell: int = -1) -> int:
 	var candidates: Array[int] = []
 	for index in range(cells.size()):
-		if index != exclude_cell and is_cell_active(index) and not is_cell_locked(index):
+		if index != exclude_cell and index != second_excluded_cell and is_cell_active(index) and not is_cell_locked(index):
 			candidates.append(index)
 	if candidates.is_empty():
 		return exclude_cell
