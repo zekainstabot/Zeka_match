@@ -41,6 +41,9 @@ var _spawned_cell_lookup: Dictionary = {}
 var _drag_start_index: int = -1
 var _drag_start_position: Vector2 = Vector2.ZERO
 var _suppress_next_pressed: bool = false
+var _previous_tile_positions: Array[Vector2] = []
+var _special_effect_spawn_count: int = 0
+var _special_effect_nodes: Array[Node2D] = []
 
 
 func configure_level(number: int, config: Dictionary) -> void:
@@ -304,6 +307,9 @@ func _capture_board_state() -> void:
 	_previous_specials = game.special_types.duplicate()
 	_previous_chains = game.chain_layers.duplicate()
 	_previous_ice = game.ice_layers.duplicate()
+	_previous_tile_positions.clear()
+	for tile in tile_buttons:
+		_previous_tile_positions.append(tile.position)
 	_previous_shuffle_count = game.shuffle_count
 
 
@@ -549,6 +555,74 @@ func _play_match_break_effects() -> void:
 		sparkle_tween.chain().tween_callback(sparkle.queue_free)
 
 
+func _special_cell_center(index: int) -> Vector2:
+	if index < 0 or index >= tile_buttons.size():
+		return Vector2.ZERO
+	var tile: Button = tile_buttons[index]
+	var tile_position := _previous_tile_positions[index] if _previous_tile_positions.size() == tile_buttons.size() else tile.position
+	return tile_position + tile.size * 0.5
+
+
+func _spawn_special_projectile(start: Vector2, finish: Vector2, effect_color: Color, glyph: String, duration: float = 0.48) -> Node2D:
+	var projectile := Node2D.new()
+	projectile.position = start
+	projectile.z_index = 50
+	grid.add_child(projectile)
+	var icon := Label.new()
+	icon.text = glyph
+	icon.position = Vector2(-24.0, -24.0)
+	icon.size = Vector2(48.0, 48.0)
+	icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	icon.add_theme_font_size_override("font_size", 34)
+	icon.add_theme_color_override("font_color", effect_color.lightened(0.35))
+	icon.add_theme_color_override("font_outline_color", Color("#263047"))
+	icon.add_theme_constant_override("outline_size", 5)
+	projectile.add_child(icon)
+	_special_effect_nodes.append(projectile)
+	_special_effect_spawn_count += 1
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(projectile, "position", finish, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(projectile, "rotation", TAU * 0.75, duration)
+	tween.tween_property(projectile, "scale", Vector2(0.45, 0.45), duration)
+	tween.tween_property(projectile, "modulate:a", 0.0, duration)
+	tween.chain().tween_callback(projectile.queue_free)
+	return projectile
+
+
+func _spawn_special_blast(center: Vector2, effect_color: Color) -> Node2D:
+	var blast := Line2D.new()
+	var points := PackedVector2Array()
+	for point_index in range(33):
+		var angle := TAU * float(point_index) / 32.0
+		points.append(Vector2(cos(angle), sin(angle)) * 18.0)
+	blast.points = points
+	blast.position = center
+	blast.width = 7.0
+	blast.default_color = effect_color.lightened(0.35)
+	blast.z_index = 51
+	grid.add_child(blast)
+	_special_effect_nodes.append(blast)
+	_special_effect_spawn_count += 1
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(blast, "scale", Vector2(4.0, 4.0), 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(blast, "modulate:a", 0.0, 0.42)
+	tween.chain().tween_callback(blast.queue_free)
+	return blast
+
+
+func _special_targets(source: int, maximum: int = 3) -> Array[int]:
+	var targets: Array[int] = []
+	for target in game.last_special_clear_cells:
+		if target != source and target >= 0 and target < tile_buttons.size() and not targets.has(target):
+			targets.append(target)
+			if targets.size() >= maximum:
+				break
+	return targets
+
+
 func _play_special_activation_effects() -> void:
 	if game.last_special_activations.is_empty():
 		return
@@ -560,65 +634,74 @@ func _play_special_activation_effects() -> void:
 			continue
 		var row := int(source / GameState.WIDTH) + 1
 		var col := source % GameState.WIDTH + 1
+		var source_center := _special_cell_center(source)
 		var effect_color := Color("#fff0a8")
 		var description := "تقویت‌کننده"
 		match special_type:
 			GameState.SPECIAL_ROCKET_H:
 				effect_color = Color("#ff765f")
 				description = "موشک افقی؛ پاک‌سازی یک ردیف"
+				var row_start := _special_cell_center(int(source / GameState.WIDTH) * GameState.WIDTH)
+				var row_end := _special_cell_center(int(source / GameState.WIDTH) * GameState.WIDTH + GameState.WIDTH - 1)
+				_spawn_special_projectile(row_start, row_end, effect_color, "➤", 0.42)
+				_spawn_special_projectile(row_end, row_start, effect_color, "➤", 0.42)
 			GameState.SPECIAL_ROCKET_V:
 				effect_color = Color("#62d9ff")
 				description = "موشک عمودی؛ پاک‌سازی یک ستون"
+				var col_index := source % GameState.WIDTH
+				var column_start := _special_cell_center(col_index)
+				var column_end := _special_cell_center((GameState.HEIGHT - 1) * GameState.WIDTH + col_index)
+				_spawn_special_projectile(column_start, column_end, effect_color, "⬇", 0.46)
+				_spawn_special_projectile(column_end, column_start, effect_color, "⬆", 0.46)
 			GameState.SPECIAL_RAINBOW:
 				effect_color = Color("#d6a5ff")
 				description = "گوی رنگین‌کمانی؛ پاک‌سازی مهره‌های هم‌رنگ"
+				var rainbow_targets := _special_targets(source, 6)
+				if rainbow_targets.is_empty():
+					rainbow_targets.append((source + 1) % tile_buttons.size())
+				for target in rainbow_targets:
+					_spawn_special_projectile(source_center, _special_cell_center(target), effect_color, "✦", 0.38)
 			GameState.SPECIAL_BOMB:
 				effect_color = Color("#ffbd59")
 				description = "بمب؛ انفجار محدوده اطراف"
+				_spawn_special_projectile(source_center + Vector2(0.0, 14.0), source_center, effect_color, "✹", 0.20)
+				_spawn_special_blast(source_center, effect_color)
 			GameState.SPECIAL_PROPELLER:
 				effect_color = Color("#75e8d0")
 				description = "فرفره؛ پرواز به سمت هدف و پاک‌سازی اطراف آن"
+				var propeller_target := int(event.get("target", -1))
+				if propeller_target < 0 or propeller_target >= tile_buttons.size():
+					var propeller_targets := _special_targets(source, 1)
+					propeller_target = propeller_targets[0] if not propeller_targets.is_empty() else (source + 1) % tile_buttons.size()
+				_spawn_special_projectile(source_center, _special_cell_center(propeller_target), effect_color, "✦", 0.52)
 			GameState.SPECIAL_ZEKA_GUARDIAN:
 				effect_color = Color("#ffe08a")
 				description = "نگهبان زکا؛ ضربه به حداکثر سه مانع یا خانه"
+				var guardian_targets := _special_targets(source, 3)
+				if guardian_targets.is_empty():
+					guardian_targets.append((source + 1) % tile_buttons.size())
+				for target in guardian_targets:
+					_spawn_special_projectile(source_center, _special_cell_center(target), effect_color, "🛡", 0.44)
 		var source_tile: Button = tile_buttons[source]
-		_add_special_flash(source_tile.position, source_tile.size, effect_color, true)
-		if special_type == GameState.SPECIAL_PROPELLER and event.has("target"):
-			var target_index := int(event.get("target", -1))
-			if target_index >= 0 and target_index < tile_buttons.size():
-				var destination_tile: Button = tile_buttons[target_index]
-				_add_special_flash(destination_tile.position, destination_tile.size, effect_color, true)
-				var flight_path := Line2D.new()
-				flight_path.points = PackedVector2Array([
-					source_tile.position + source_tile.size * 0.5,
-					destination_tile.position + destination_tile.size * 0.5
-				])
-				flight_path.width = 6.0
-				flight_path.default_color = effect_color
-				flight_path.z_index = 19
-				grid.add_child(flight_path)
-				var flight_tween := create_tween()
-				flight_tween.tween_property(flight_path, "modulate:a", 0.0, 0.42)
-				flight_tween.tween_callback(flight_path.queue_free)
+		var source_position := _previous_tile_positions[source] if _previous_tile_positions.size() == tile_buttons.size() else source_tile.position
+		_add_special_flash(source_position, source_tile.size, effect_color, true)
 		summaries.append("%s از خانه %s,%s" % [description, row, col])
 
-	# Flash every cell affected by the special chain. The pattern of flashes
-	# makes the used row, column, blast area, or selected targets easy to follow.
 	for target in game.last_special_clear_cells:
 		if target < 0 or target >= tile_buttons.size():
 			continue
 		var target_tile: Button = tile_buttons[target]
+		var target_position := _previous_tile_positions[target] if _previous_tile_positions.size() == tile_buttons.size() else target_tile.position
 		var color := Color("#fff0a8")
 		for event in game.last_special_activations:
-			var special_type := int(event.get("type", 0))
-			match special_type:
+			match int(event.get("type", 0)):
 				GameState.SPECIAL_ROCKET_H: color = Color("#ff765f")
 				GameState.SPECIAL_ROCKET_V: color = Color("#62d9ff")
 				GameState.SPECIAL_RAINBOW: color = Color("#d6a5ff")
 				GameState.SPECIAL_BOMB: color = Color("#ffbd59")
 				GameState.SPECIAL_PROPELLER: color = Color("#75e8d0")
 				GameState.SPECIAL_ZEKA_GUARDIAN: color = Color("#ffe08a")
-		_add_special_flash(target_tile.position, target_tile.size, color, false)
+		_add_special_flash(target_position, target_tile.size, color, false)
 	if not summaries.is_empty():
 		message_changed.emit(" | ".join(summaries))
 
