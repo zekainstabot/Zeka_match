@@ -377,7 +377,7 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 		var symbol := ""
 		# Draw the actual coloured gem with GemTile.GemPainter.
 		# Passing false here hid every gem, leaving only unreliable font glyphs.
-		tile.set_gem_visual(kind, TILE_COLORS[kind], true, special)
+		tile.set_gem_visual(kind, TILE_COLORS[kind], true, special, game.chain_layers[i], game.ice_layers[i])
 		var gem_text_color := TILE_COLORS[kind].lightened(0.30)
 		tile.add_theme_color_override("font_color", gem_text_color)
 		tile.add_theme_color_override("font_hover_color", Color.WHITE)
@@ -385,11 +385,9 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 		tile.add_theme_font_size_override("font_size", 34)
 		# Special gems are drawn as unique vector emblems by GemPainter.
 
-		if game.is_cell_locked(i):
-			symbol = "⛓ " + symbol
-		if game.ice_layers[i] > 0:
-			symbol = "❄ " + symbol
-		tile.text = symbol
+		# Chain links and the frozen casing are drawn by GemPainter as
+		# full vector overlays; text glyphs obscured the actual gem art.
+		tile.text = ""
 		var style := StyleBoxFlat.new()
 		style.bg_color = TILE_COLORS[kind].darkened(0.12)
 		style.corner_radius_top_left = 13
@@ -399,10 +397,11 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 		if game.is_cell_locked(i):
 			style.bg_color = style.bg_color.darkened(0.35)
 		if game.ice_layers[i] > 0:
-			style.border_width_left = 3
-			style.border_width_top = 3
-			style.border_width_right = 3
-			style.border_width_bottom = 3
+			style.bg_color = Color("#a9e5ff").darkened(0.12)
+			style.border_width_left = 2
+			style.border_width_top = 2
+			style.border_width_right = 2
+			style.border_width_bottom = 2
 			style.border_color = Color("#d8f6ff")
 		if i == selected_index or hint_pair.has(i):
 			style.border_width_left = 4
