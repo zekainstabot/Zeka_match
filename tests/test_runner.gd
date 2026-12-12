@@ -538,6 +538,24 @@ func _test_board_view() -> void:
 	board._refresh_board()
 	_check(not board.tile_buttons[0].painter.show_gem, "empty gravity cell is rendered without a replacement gem")
 	_check(board.tile_buttons[0].disabled, "empty gravity cell cannot be selected")
+	# Regression: an earlier tile in the animation loop may already have been
+	# repositioned. A later falling gem must still start at the source's
+	# position from before the animation began, not that mutated live position.
+	board._capture_board_state()
+	var source_index := 0
+	var destination_index := 1
+	var source_home: Vector2 = board._previous_tile_positions[source_index]
+	var old_source_kind: int = board.game.cells[source_index]
+	board.game.cells[source_index] = (old_source_kind + 1) % GameState.KIND_COUNT
+	board.game.cells[destination_index] = old_source_kind
+	board.game.last_gravity_movements.clear()
+	board.game.last_gravity_movements.append({"from": source_index, "to": destination_index, "kind": old_source_kind, "special": GameState.SPECIAL_NONE})
+	board.game.last_spawned_cells.clear()
+	board._refresh_board(true)
+	_check(board.tile_buttons[destination_index].position == source_home, "falling gem uses the source's original position even when that source tile was already animated")
+	await create_timer(0.45).timeout
+	_check(board.tile_buttons[destination_index].position.distance_to(board._previous_tile_positions[destination_index]) < 1.0, "falling gem reaches its own destination after using the stable source position")
+
 	board.queue_free()
 	await process_frame
 
