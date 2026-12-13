@@ -488,8 +488,9 @@ func _finish_level(won: bool) -> void:
 
 
 func _play_match_break_effects() -> void:
-	# Animate only the gems actually removed by the resolver. The fragments
-	# live above the board controls, so falling/refilled gems remain untouched.
+	# Draw a short-lived copy of each removed gem above the board, then split
+	# it into large coloured crystal pieces. This keeps the break readable
+	# even though the game state has already resolved the match.
 	if game.last_cleared_gems.is_empty():
 		return
 	for cleared in game.last_cleared_gems:
@@ -500,62 +501,95 @@ func _play_match_break_effects() -> void:
 		var source_tile: Button = tile_buttons[cell]
 		var center: Vector2 = source_tile.position + source_tile.size * 0.5
 		var base_color: Color = TILE_COLORS[kind]
-		var radius: float = minf(source_tile.size.x, source_tile.size.y) * 0.12
+		var cell_size := minf(source_tile.size.x, source_tile.size.y)
+		var gem_radius := cell_size * 0.34
 
-		# Expanding outline gives a clear impact cue without flashing the screen.
+		# Recreate the gem briefly so the player sees what is being shattered.
+		var gem := Polygon2D.new()
+		gem.polygon = PackedVector2Array([
+			Vector2(0.0, -gem_radius),
+			Vector2(gem_radius * 0.78, -gem_radius * 0.28),
+			Vector2(gem_radius * 0.78, gem_radius * 0.28),
+			Vector2(0.0, gem_radius),
+			Vector2(-gem_radius * 0.78, gem_radius * 0.28),
+			Vector2(-gem_radius * 0.78, -gem_radius * 0.28)
+		])
+		gem.color = base_color.lightened(0.22)
+		gem.position = center
+		gem.z_index = 32
+		grid.add_child(gem)
+		var gem_tween := create_tween()
+		gem_tween.tween_property(gem, "scale", Vector2(1.16, 1.16), 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		gem_tween.tween_property(gem, "scale", Vector2(0.82, 0.82), 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		gem_tween.tween_callback(gem.queue_free)
+
+		# A bright impact ring marks the exact cell without flashing the board.
 		var ring := Line2D.new()
 		var ring_points := PackedVector2Array()
-		for point_index in range(25):
-			var angle := TAU * float(point_index) / 24.0
-			ring_points.append(Vector2(cos(angle), sin(angle)) * radius)
+		for point_index in range(33):
+			var angle := TAU * float(point_index) / 32.0
+			ring_points.append(Vector2(cos(angle), sin(angle)) * gem_radius * 0.72)
 		ring.points = ring_points
 		ring.position = center
-		ring.width = maxf(2.0, source_tile.size.x * 0.045)
-		ring.default_color = base_color.lightened(0.48)
-		ring.z_index = 24
+		ring.width = maxf(2.5, cell_size * 0.055)
+		ring.default_color = base_color.lightened(0.58)
+		ring.z_index = 34
 		grid.add_child(ring)
-		ring.scale = Vector2(0.45, 0.45)
 		var ring_tween := create_tween()
 		ring_tween.set_parallel(true)
-		ring_tween.tween_property(ring, "scale", Vector2(2.7, 2.7), 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		ring_tween.tween_property(ring, "modulate:a", 0.0, 0.34)
+		ring_tween.tween_property(ring, "scale", Vector2(2.25, 2.25), 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		ring_tween.tween_property(ring, "modulate:a", 0.0, 0.28)
 		ring_tween.chain().tween_callback(ring.queue_free)
 
-		# Six coloured crystal shards burst outward from the cleared gem.
-		for shard_index in range(6):
-			var angle := TAU * float(shard_index) / 6.0 - PI * 0.5
+		# Eight substantial crystal shards burst from the gem in a radial pattern.
+		for shard_index in range(8):
+			var angle := TAU * float(shard_index) / 8.0 - PI * 0.5
 			var direction := Vector2(cos(angle), sin(angle))
+			var tangent := Vector2(-direction.y, direction.x)
+			var inner := gem_radius * 0.10
+			var outer := gem_radius * (0.72 if shard_index % 2 == 0 else 0.58)
+			var half_width := gem_radius * (0.30 if shard_index % 2 == 0 else 0.24)
 			var shard := Polygon2D.new()
 			shard.polygon = PackedVector2Array([
-				Vector2(0.0, -radius * 0.55),
-				Vector2(radius * 0.28, radius * 0.18),
-				Vector2(-radius * 0.24, radius * 0.22)
+				direction * inner - tangent * half_width * 0.35,
+				direction * outer - tangent * half_width,
+				direction * (outer * 0.92) + tangent * half_width * 0.72,
+				direction * inner + tangent * half_width * 0.30
 			])
-			shard.color = base_color.lightened(0.18 if shard_index % 2 == 0 else 0.42)
+			shard.color = base_color.lightened(0.12 if shard_index % 2 == 0 else 0.38)
 			shard.position = center
-			shard.z_index = 25
+			shard.z_index = 35
 			grid.add_child(shard)
+			var travel := cell_size * (0.48 if shard_index % 2 == 0 else 0.38)
 			var shard_tween := create_tween()
 			shard_tween.set_parallel(true)
-			shard_tween.tween_property(shard, "position", center + direction * source_tile.size.x * 0.40, 0.38).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			shard_tween.tween_property(shard, "rotation", direction.angle() + 1.8, 0.38)
-			shard_tween.tween_property(shard, "scale", Vector2(0.18, 0.18), 0.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-			shard_tween.tween_property(shard, "modulate:a", 0.0, 0.38)
+			shard_tween.tween_property(shard, "position", center + direction * travel, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			shard_tween.tween_property(shard, "rotation", (0.7 if shard_index % 2 == 0 else -0.85), 0.34)
+			shard_tween.tween_property(shard, "scale", Vector2(0.12, 0.12), 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			shard_tween.tween_property(shard, "modulate:a", 0.0, 0.34)
 			shard_tween.chain().tween_callback(shard.queue_free)
 
-		# A brief central sparkle marks the exact cell that was cleared.
-		var sparkle := ColorRect.new()
-		sparkle.color = base_color.lightened(0.65)
-		sparkle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sparkle.position = center - Vector2.ONE * radius * 0.28
-		sparkle.size = Vector2.ONE * radius * 0.56
-		sparkle.z_index = 26
-		grid.add_child(sparkle)
-		var sparkle_tween := create_tween()
-		sparkle_tween.set_parallel(true)
-		sparkle_tween.tween_property(sparkle, "scale", Vector2(2.8, 2.8), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		sparkle_tween.tween_property(sparkle, "modulate:a", 0.0, 0.22)
-		sparkle_tween.chain().tween_callback(sparkle.queue_free)
+		# Tiny glints add a crisp crystal-like finish to the break.
+		for glint_index in range(4):
+			var glint_angle := TAU * float(glint_index) / 4.0 + PI * 0.25
+			var glint_direction := Vector2(cos(glint_angle), sin(glint_angle))
+			var glint := Polygon2D.new()
+			glint.polygon = PackedVector2Array([
+				Vector2(0.0, -cell_size * 0.075),
+				Vector2(cell_size * 0.035, 0.0),
+				Vector2(0.0, cell_size * 0.075),
+				Vector2(-cell_size * 0.035, 0.0)
+			])
+			glint.color = Color.WHITE
+			glint.position = center
+			glint.z_index = 36
+			grid.add_child(glint)
+			var glint_tween := create_tween()
+			glint_tween.set_parallel(true)
+			glint_tween.tween_property(glint, "position", center + glint_direction * cell_size * 0.52, 0.26).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			glint_tween.tween_property(glint, "scale", Vector2(0.25, 0.25), 0.26)
+			glint_tween.tween_property(glint, "modulate:a", 0.0, 0.26)
+			glint_tween.chain().tween_callback(glint.queue_free)
 
 
 func _special_cell_center(index: int) -> Vector2:
