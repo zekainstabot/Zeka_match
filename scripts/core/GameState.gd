@@ -455,6 +455,7 @@ func _hit_chain(cell_index: int, hit_this_cascade: Dictionary) -> void:
 
 func _resolve_all_matches(preferred_special_cell: int = -1) -> void:
 	var matches: Array = _find_matches()
+	var cascade_index := 0
 	while not matches.is_empty():
 		var clear_lookup: Dictionary = {}
 		for cell_index in matches:
@@ -471,7 +472,8 @@ func _resolve_all_matches(preferred_special_cell: int = -1) -> void:
 		var matched_cells: Array[int] = []
 		for cell_index in matches:
 			matched_cells.append(int(cell_index))
-		_clear_cells_and_apply_gravity(clear_lookup, matched_cells)
+		_clear_cells_and_apply_gravity(clear_lookup, matched_cells, cascade_index)
+		cascade_index += 1
 		matches = _find_matches()
 
 	# Do not auto-shuffle the whole board after a clear: untouched columns
@@ -640,7 +642,7 @@ func _add_clear_cell(clear_lookup: Dictionary, queue: Array[int], index: int) ->
 		queue.append(index)
 
 
-func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Array[int]) -> void:
+func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Array[int], cascade_index: int = 0) -> void:
 	if not last_special_activations.is_empty():
 		for key in clear_lookup.keys():
 			var effect_cell := int(key)
@@ -692,7 +694,7 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 		var index := int(key)
 		if is_cell_active(index):
 			if cells[index] >= 0:
-				last_cleared_gems.append({"cell": index, "kind": cells[index], "special": special_types[index]})
+				last_cleared_gems.append({"cell": index, "kind": cells[index], "special": special_types[index], "cascade": cascade_index})
 			cells[index] = -1
 			special_types[index] = SPECIAL_NONE
 
