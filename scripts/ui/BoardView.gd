@@ -488,12 +488,26 @@ func _finish_level(won: bool) -> void:
 
 
 func _play_match_break_effects() -> void:
-	# Draw a short-lived copy of each removed gem above the board, then split
-	# it into large coloured crystal pieces. This keeps the break readable
-	# even though the game state has already resolved the match.
+	# Each automatic cascade gets its own readable break beat. The board's
+	# gravity tween completes before the next wave begins.
 	if game.last_cleared_gems.is_empty():
 		return
+	var cascade_ids: Array[int] = []
 	for cleared in game.last_cleared_gems:
+		var cascade_index := int(cleared.get("cascade", 0))
+		if not cascade_ids.has(cascade_index):
+			cascade_ids.append(cascade_index)
+	cascade_ids.sort()
+	for cascade_position in range(cascade_ids.size()):
+		if cascade_position > 0:
+			await get_tree().create_timer(0.50).timeout
+		_play_cascade_break_effects(cascade_ids[cascade_position])
+
+
+func _play_cascade_break_effects(cascade_index: int) -> void:
+	for cleared in game.last_cleared_gems:
+		if int(cleared.get("cascade", 0)) != cascade_index:
+			continue
 		var cell := int(cleared.get("cell", -1))
 		var kind := int(cleared.get("kind", 0))
 		if cell < 0 or cell >= tile_buttons.size() or kind < 0 or kind >= TILE_COLORS.size():
