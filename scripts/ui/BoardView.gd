@@ -515,6 +515,17 @@ func _play_cascade_break_effects(cascade_index: int) -> void:
 		var source_tile: Button = tile_buttons[cell]
 		var center: Vector2 = source_tile.position + source_tile.size * 0.5
 		var base_color: Color = TILE_COLORS[kind]
+		# The resolved board may already contain a replacement gem in this
+		# cell. Hide that replacement briefly so a same-colour refill cannot
+		# visually merge with the shattered gem and look like it never cleared.
+		var was_visible := source_tile.visible
+		source_tile.visible = false
+		var reveal_tween := create_tween()
+		reveal_tween.tween_interval(0.38)
+		reveal_tween.tween_callback(func() -> void:
+			if is_instance_valid(source_tile):
+				source_tile.visible = was_visible
+		)
 		var cell_size := minf(source_tile.size.x, source_tile.size.y)
 		var gem_radius := cell_size * 0.34
 
