@@ -338,6 +338,13 @@ func _show_level_result(won: bool, final_score: int, reward: Dictionary) -> void
 	if won:
 		layout.add_child(_make_label("مرحله با موفقیت تمام شد!", 23))
 		layout.add_child(_make_label("امتیاز نهایی: %s" % final_score, 17))
+		var star_count := clampi(int(reward.get("stars", 1)), 1, 3)
+		var stars_text := "★".repeat(star_count) + "☆".repeat(3 - star_count)
+		var stars_label := _make_label(stars_text, 38)
+		stars_label.add_theme_color_override("font_color", Color("#ffd45e"))
+		layout.add_child(stars_label)
+		if bool(reward.get("stars_improved", false)) and int(reward.get("previous_stars", 0)) > 0:
+			layout.add_child(_make_label("رکورد ستاره‌ها بهتر شد!", 15))
 		var reward_text := "+%s سکه" % reward.coins
 		if int(reward.zeka_coins) > 0:
 			reward_text += "   |   +۱ زکا کوین"
