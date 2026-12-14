@@ -8,7 +8,6 @@ This roadmap borrows broad, proven Match-3 product patterns while keeping Zeka M
 - Gradual introduction of chain and ice obstacles, followed by mixed-mechanic stages.
 - Six special-piece types, touch interaction, hints, shuffle, coin rewards, Zeka Coins, and saved campaign unlocks.
 - Automated headless tests and Android release workflow.
-- Best-star ratings are being introduced alongside the existing first-completion reward rules.
 
 ## Development order
 
@@ -22,21 +21,20 @@ This roadmap borrows broad, proven Match-3 product patterns while keeping Zeka M
 **Exit criteria:** headless tests pass, signed APK export succeeds, and the main gameplay loop is checked on a real Android device.
 
 ### Phase 2 — Campaign progression
-1. Show best stars on the win/result screen and preserve them across replays.
-2. Add a dedicated stage-map screen with locked, unlocked, completed, and bonus-stage states.
-3. Show chapter identity and the next milestone without overwhelming the player.
-4. Keep first-completion coin rewards separate from replay star improvements.
-5. Add a small, clear reward presentation after each completed stage.
+1. Add a dedicated stage-map screen with locked, unlocked, completed, and bonus-stage states.
+2. Show chapter identity and the next milestone without overwhelming the player.
+3. Keep first-completion coin rewards separate from replay rewards.
+4. Add a small, clear reward presentation after each completed stage.
 
 **Design rule:** stars are a record of performance, not a gate that prevents campaign progress.
 
 ### Phase 3 — Zeka world / decoration meta-game
 1. Introduce one compact home area with a clear visual theme.
-2. Let players spend earned stars on a sequence of visible restoration/build tasks.
+2. Let players spend earned campaign tokens or a dedicated non-premium resource on a sequence of visible restoration/build tasks.
 3. Each task should visibly change the environment and unlock a short story beat.
 4. Keep the system optional to the core match loop and avoid pay-to-win advantages.
 
-**Do not start this phase until the stage map and star persistence are stable.**
+**Do not start this phase until the stage map and campaign progress are stable.**
 
 ### Phase 4 — Retention systems
 1. Daily goals with a small number of achievable tasks.
@@ -57,10 +55,6 @@ This roadmap borrows broad, proven Match-3 product patterns while keeping Zeka M
 
 ## Current implementation milestone
 
-- [x] Add persistent best-star ratings (1–3) for completed stages.
-- [x] Preserve the best rating when a replay scores lower.
-- [x] Allow replay to improve stars without repeating first-completion coins or Zeka Coins.
-- [x] Display the star rating on the win screen.
 - [ ] Verify the new tests and Android CI on the latest branch commit.
 - [ ] Build and polish the dedicated campaign map.
 
