@@ -3,6 +3,7 @@ class_name ZekaGameState
 
 const WIDTH: int = 7
 const HEIGHT: int = 7
+const ResolutionEventQueue = preload("res://scripts/core/ResolutionEventQueue.gd")
 const KIND_COUNT: int = 5
 const STARTING_MOVES: int = 30
 const POINTS_PER_TILE: int = 10
@@ -560,17 +561,13 @@ func _is_part_of_same_colour_square(index: int, kind: int) -> bool:
 
 
 func _expand_special_effects(clear_lookup: Dictionary, rainbow_kind: int) -> void:
-	var queue: Array[int] = []
+	var queue = ResolutionEventQueue.new()
 	for key in clear_lookup.keys():
 		var index := int(key)
 		if index >= 0 and index < special_types.size() and special_types[index] > SPECIAL_NONE:
-			queue.append(index)
-	var processed: Dictionary = {}
-	while not queue.is_empty():
-		var index: int = int(queue.pop_front())
-		if processed.has(index):
-			continue
-		processed[index] = true
+			queue.enqueue(index)
+	while queue.has_pending():
+		var index: int = queue.pop_next()
 		var special_type := special_types[index]
 		var activation_exists := false
 		for recorded in last_special_activations:
@@ -633,13 +630,13 @@ func _expand_special_effects(clear_lookup: Dictionary, rainbow_kind: int) -> voi
 					_add_clear_cell(clear_lookup, queue, targets[target_number])
 
 
-func _add_clear_cell(clear_lookup: Dictionary, queue: Array[int], index: int) -> void:
+func _add_clear_cell(clear_lookup: Dictionary, queue, index: int) -> void:
 	if not is_cell_active(index):
 		return
 	if not clear_lookup.has(index):
 		clear_lookup[index] = true
-	if special_types[index] > SPECIAL_NONE and not queue.has(index):
-		queue.append(index)
+	if special_types[index] > SPECIAL_NONE:
+		queue.enqueue(index)
 
 
 func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Array[int], cascade_index: int = 0) -> void:
