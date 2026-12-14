@@ -150,13 +150,38 @@ func is_completed(level_number: int) -> bool:
 	return int(saved_value) > 0
 
 
-func complete_level(level_number: int, _score: int = 0) -> Dictionary:
+func _stars_for_score(config: Dictionary, final_score: int) -> int:
+	# A win always earns one star. Higher tiers reward score efficiency without
+	# changing the objective or making stage completion dependent on stars.
+	var target_count := maxi(1, int(config.get("goal_color_count", 1)))
+	var obstacle_count := int(config.get("chain_target", 0)) + int(config.get("ice_target", 0))
+	var score_reference := (target_count + obstacle_count) * GameState.POINTS_PER_TILE
+	if final_score >= score_reference * 3:
+		return 3
+	if final_score >= score_reference * 2:
+		return 2
+	return 1
+
+
+func get_level_stars(level_number: int) -> int:
+	if level_number < 1 or level_number > LEVELS.size():
+		return 0
+	var saved_value = completed_levels.get(str(level_number), false)
+	if saved_value is bool:
+		return 1 if saved_value else 0
+	return clampi(int(saved_value), 0, 3)
+
+
+func complete_level(level_number: int, final_score: int = 0) -> Dictionary:
 	if level_number < 1 or level_number > LEVELS.size():
 		return {}
 	var config: Dictionary = get_level(level_number)
 	var key := str(level_number)
 	var first_completion: bool = not is_completed(level_number)
-	completed_levels[key] = true
+	var previous_stars := get_level_stars(level_number)
+	var earned_stars := _stars_for_score(config, final_score)
+	var best_stars := maxi(previous_stars, earned_stars)
+	completed_levels[key] = best_stars
 	var coin_reward: int = 0
 	var zeka_reward: int = 0
 	if first_completion:
@@ -167,7 +192,16 @@ func complete_level(level_number: int, _score: int = 0) -> Dictionary:
 	if level_number == unlocked_level and unlocked_level < LEVELS.size():
 		unlocked_level += 1
 	save_progress()
-	return {"coins": coin_reward, "zeka_coins": zeka_reward, "first_completion": first_completion, "is_bonus": bool(config.get("is_bonus", false))}
+	return {
+		"coins": coin_reward,
+		"zeka_coins": zeka_reward,
+		"first_completion": first_completion,
+		"is_bonus": bool(config.get("is_bonus", false)),
+		"stars": best_stars,
+		"earned_stars": earned_stars,
+		"previous_stars": previous_stars,
+		"stars_improved": best_stars > previous_stars
+	}
 
 
 func _migrate_old_progress(cfg: ConfigFile) -> void:
