@@ -459,6 +459,30 @@ func _test_board_view() -> void:
 	board.game.last_special_activations.clear()
 	board.game.last_special_clear_cells.clear()
 
+	# A move's visual phases must be serialized: booster, clear, gravity, input.
+	var phase_order: Array[String] = []
+	var input_locked_through_phases := true
+	var phase_callback := func(phase: String) -> void:
+		phase_order.append(phase)
+		input_locked_through_phases = input_locked_through_phases and board._is_animating
+	board.resolution_phase_changed.connect(phase_callback)
+	board.game.last_special_activations = [
+		{"cell": 24, "type": GameState.SPECIAL_ROCKET_H}
+	]
+	board.game.last_special_clear_cells = [21, 22, 23, 24, 25, 26, 27]
+	board.game.last_cleared_gems = [
+		{"cell": 24, "kind": 2, "special": GameState.SPECIAL_NONE, "cascade": 0}
+	]
+	board._capture_board_state()
+	board._run_resolution_sequence()
+	await create_timer(1.15).timeout
+	board.resolution_phase_changed.disconnect(phase_callback)
+	_check(phase_order == ["special_effects", "clear_effects", "gravity", "ready"], "turn phases run in booster-clear-gravity order")
+	_check(input_locked_through_phases and not board._is_animating, "player input stays locked until all visual phases finish")
+	board.game.last_special_activations.clear()
+	board.game.last_special_clear_cells.clear()
+	board.game.last_cleared_gems.clear()
+
 	# A simple selection change must repaint only the selected tile.
 	var updates_before: int = board._tile_visual_update_count
 	board.selected_index = 3
