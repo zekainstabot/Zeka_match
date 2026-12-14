@@ -53,11 +53,25 @@ func _test_campaign() -> void:
 	var first_finish: Dictionary = completion_manager.complete_level(1, 999999)
 	_check(completion_manager.is_completed(1), "finishing a stage records it as completed")
 	_check(completion_manager.unlocked_level == 2, "finishing a stage unlocks the next stage")
-	_check(not first_finish.has("stars"), "stage completion no longer calculates star ratings")
+	_check(int(first_finish.get("stars", 0)) == 3, "high-scoring first completion earns three stars")
 	_check(int(first_finish.get("zeka_coins", 0)) == 1, "first stage completion grants one Zeka coin")
 	var repeat_finish: Dictionary = completion_manager.complete_level(1, 1)
 	_check(not bool(repeat_finish.get("first_completion", true)), "replaying a completed stage does not count as a first completion")
 	_check(int(repeat_finish.get("zeka_coins", 0)) == 0, "replaying a completed stage does not grant another Zeka coin")
+	_check(int(repeat_finish.get("stars", 0)) == 3, "replaying with a lower score preserves the previous best star rating")
+	_check(not bool(repeat_finish.get("stars_improved", true)), "a lower replay score does not report a star improvement")
+
+	var improvement_manager = LevelManager.new()
+	improvement_manager.completed_levels = {}
+	improvement_manager.unlocked_level = 1
+	improvement_manager.regular_coins = 0
+	improvement_manager.zeka_coins = 0
+	var one_star_finish: Dictionary = improvement_manager.complete_level(1, 0)
+	_check(int(one_star_finish.get("stars", 0)) == 1, "a completed stage always awards at least one star")
+	var improved_finish: Dictionary = improvement_manager.complete_level(1, 999999)
+	_check(int(improved_finish.get("stars", 0)) == 3 and bool(improved_finish.get("stars_improved", false)), "replay can improve a stage from one to three stars")
+	_check(int(improved_finish.get("coins", -1)) == 0 and int(improved_finish.get("zeka_coins", -1)) == 0, "star improvement never repeats first-completion currency rewards")
+	_check(improvement_manager.get_level_stars(1) == 3, "best star rating is stored in campaign progress")
 
 func _test_game_state() -> void:
 	var game = GameState.new()
