@@ -45,6 +45,8 @@ var _suppress_next_pressed: bool = false
 var _previous_tile_positions: Array[Vector2] = []
 var _special_effect_spawn_count: int = 0
 var _special_effect_nodes: Array[Node2D] = []
+var _gravity_ghosts: Array[Control] = []
+var _gravity_hidden_tiles: Array[int] = []
 
 
 func configure_level(number: int, config: Dictionary) -> void:
@@ -322,8 +324,24 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 	if not animate_swap_pair:
 		swap_pair.clear()
 	_gravity_source_by_destination.clear()
+	var origin_by_cell: Dictionary = {}
+	var spawned_lookup: Dictionary = {}
+	for spawned_index in game.last_spawned_cells:
+		spawned_lookup[int(spawned_index)] = true
+	# Compose provenance across cascades: a gem that falls twice still animates
+	# from its original cell, while a newly spawned gem always enters from above.
 	for movement in game.last_gravity_movements:
-		_gravity_source_by_destination[int(movement.get("to", -1))] = int(movement.get("from", -1))
+		var from_index := int(movement.get("from", -1))
+		var to_index := int(movement.get("to", -1))
+		var origin_index := from_index
+		if spawned_lookup.has(from_index):
+			origin_index = -1
+		elif origin_by_cell.has(from_index):
+			origin_index = int(origin_by_cell[from_index])
+		origin_by_cell.erase(from_index)
+		origin_by_cell[to_index] = origin_index
+	for destination in origin_by_cell.keys():
+		_gravity_source_by_destination[int(destination)] = int(origin_by_cell[destination])
 	_spawned_cell_lookup.clear()
 	for spawned_index in game.last_spawned_cells:
 		_spawned_cell_lookup[int(spawned_index)] = true
@@ -335,9 +353,6 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 	for i in range(tile_buttons.size()):
 		var tile: Button = tile_buttons[i]
 		var active: bool = game.is_cell_active(i)
-		# Input is already blocked by _on_tile_pressed while animating.
-		# Keep active buttons enabled so Godot does not apply the disabled
-		# theme state to their gem visuals during the fall animation.
 		var disabled_now: bool = not active
 		if tile.disabled != disabled_now:
 			tile.disabled = disabled_now
@@ -363,19 +378,11 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			continue
 		var kind: int = game.cells[i]
 		var special: int = game.special_types[i]
-		var symbol := ""
-		# Draw the actual coloured gem with GemTile.GemPainter.
-		# Passing false here hid every gem, leaving only unreliable font glyphs.
 		tile.set_gem_visual(kind, TILE_COLORS[kind], true, special, game.chain_layers[i], game.ice_layers[i])
-		var gem_text_color := TILE_COLORS[kind].lightened(0.30)
-		tile.add_theme_color_override("font_color", gem_text_color)
+		tile.add_theme_color_override("font_color", TILE_COLORS[kind].lightened(0.30))
 		tile.add_theme_color_override("font_hover_color", Color.WHITE)
 		tile.add_theme_color_override("font_pressed_color", Color.WHITE)
 		tile.add_theme_font_size_override("font_size", 34)
-		# Special gems are drawn as unique vector emblems by GemPainter.
-
-		# Chain links and the frozen casing are drawn by GemPainter as
-		# full vector overlays; text glyphs obscured the actual gem art.
 		tile.text = ""
 		var style := StyleBoxFlat.new()
 		style.bg_color = TILE_COLORS[kind].darkened(0.12)
@@ -403,6 +410,57 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 		hover_style.bg_color = TILE_COLORS[kind]
 		tile.add_theme_stylebox_override("hover", hover_style)
 		tile.add_theme_stylebox_override("pressed", hover_style)
+	if animated:
+		_clear_gravity_ghosts()
+		var tween := create_tween().set_parallel(true)
+		var animated_count := 0
+		for i in range(tile_buttons.size()):
+			if not game.is_cell_active(i) or game.cells[i] < 0:
+				continue
+			var should_move: bool = _gravity_source_by_destination.has(i) or _spawned_cell_lookup.has(i)
+			if not _animate_all_tiles and not should_move:
+				continue
+			var destination_tile: Button = tile_buttons[i]
+			var ghost := GemTile.new()
+			ghost.custom_minimum_size = Vector2.ZERO
+			ghost.size = destination_tile.size
+			ghost.position = destination_tile.position
+			ghost.focus_mode = Control.FOCUS_NONE
+			ghost.disabled = true
+			ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ghost.set_gem_visual(game.cells[i], TILE_COLORS[game.cells[i]], true, game.special_types[i], game.chain_layers[i], game.ice_layers[i])
+			ghost.text = ""
+			ghost.z_index = 20
+			grid.add_child(ghost)
+			var origin_index := int(_gravity_source_by_destination.get(i, -1))
+			if origin_index >= 0 and origin_index < tile_buttons.size():
+				ghost.position = tile_buttons[origin_index].position
+			else:
+				var col := i % GameState.WIDTH
+				var row := int(i / GameState.WIDTH)
+				var segment_top := row
+				while segment_top > 0 and game.is_cell_active((segment_top - 1) * GameState.WIDTH + col):
+					segment_top -= 1
+				ghost.position = tile_buttons[segment_top * GameState.WIDTH + col].position - Vector2(0.0, destination_tile.size.y * 1.15)
+			destination_tile.modulate = Color(1, 1, 1, 0)
+			_gravity_hidden_tiles.append(i)
+			_gravity_ghosts.append(ghost)
+			var row_delay := float(int(i / GameState.WIDTH)) * 0.008
+			var distance := absf(destination_tile.position.y - ghost.position.y)
+			var duration := clampf(0.20 + distance / maxf(1.0, destination_tile.size.y) * 0.045, 0.22, 0.52)
+			tween.tween_property(ghost, "position", destination_tile.position, duration).set_delay(row_delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			animated_count += 1
+		_previous_cells.clear()
+		_previous_specials.clear()
+		_previous_chains.clear()
+		_previous_ice.clear()
+		_animate_all_tiles = false
+		if animated_count > 0:
+			tween.finished.connect(_finish_board_animation)
+		else:
+			tween.kill()
+			_finish_board_animation()
+
 	if animated:
 		var tween := create_tween().set_parallel(true)
 		var animated_count := 0
@@ -462,7 +520,19 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			_finish_board_animation()
 
 
+func _clear_gravity_ghosts() -> void:
+	for ghost in _gravity_ghosts:
+		if is_instance_valid(ghost):
+			ghost.queue_free()
+	_gravity_ghosts.clear()
+	for index in _gravity_hidden_tiles:
+		if index >= 0 and index < tile_buttons.size():
+			tile_buttons[index].modulate = Color.WHITE
+	_gravity_hidden_tiles.clear()
+
+
 func _finish_board_animation() -> void:
+	_clear_gravity_ghosts()
 	_is_animating = false
 	for i in range(tile_buttons.size()):
 		tile_buttons[i].disabled = not game.is_cell_active(i) or game.cells[i] < 0
