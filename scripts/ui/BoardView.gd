@@ -4,6 +4,7 @@ class_name ZekaBoardView
 signal stats_changed(score: int, moves_left: int, best_score: int, chains_cleared: int, ice_cleared: int)
 signal message_changed(message: String)
 signal level_finished(won: bool, final_score: int)
+signal resolution_phase_changed(phase: String)
 
 const GameState = preload("res://scripts/core/GameState.gd")
 const GemTile = preload("res://scripts/ui/GemTile.gd")
@@ -161,20 +162,14 @@ func _perform_drag_swap(first: int, second: int) -> void:
 		message_changed.emit("ترکیب موفق! زنجیر و یخ پاک‌شده: %s / %s" % [game.chains_cleared, game.ice_cleared])
 		_pending_swap = [first, second]
 		_emit_stats()
-		if game.is_objective_complete(target_score):
-			_finish_level(true)
 	else:
 		message_changed.emit("ترکیبی ساخته نشد؛ مهره‌ها به جای قبلی برگشتند.")
 	_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
 	if move_succeeded:
-		_refresh_board(true, _pending_swap)
-		_play_match_break_effects()
-		_play_special_activation_effects()
+		_run_resolution_sequence(_pending_swap)
 	else:
 		_refresh_board(false)
 		_animate_rejected_swap(first, second)
-	if game.moves_left == 0 and not level_finished_sent:
-		_finish_level(game.is_objective_complete(target_score))
 
 
 func _animate_rejected_swap(first: int, second: int) -> void:
@@ -231,15 +226,11 @@ func _on_tile_pressed(index: int) -> void:
 			_emit_stats()
 		else:
 			message_changed.emit("این هدف قابل انتخاب نیست.")
-		if game.is_objective_complete(target_score):
-			_finish_level(true)
 		_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
-		_refresh_board(action_succeeded or _animate_all_tiles)
 		if action_succeeded:
-			_play_match_break_effects()
-			_play_special_activation_effects()
-		if game.moves_left == 0 and not level_finished_sent:
-			_finish_level(game.is_objective_complete(target_score))
+			_run_resolution_sequence()
+		else:
+			_refresh_board(_animate_all_tiles)
 		return
 	if selected_index == index:
 		selected_index = -1
@@ -257,21 +248,15 @@ func _on_tile_pressed(index: int) -> void:
 		message_changed.emit("ترکیب موفق! زنجیر و یخ پاک‌شده: %s / %s" % [game.chains_cleared, game.ice_cleared])
 		_pending_swap = [first, index]
 		_emit_stats()
-		if game.is_objective_complete(target_score):
-			_finish_level(true)
 	else:
 		message_changed.emit("این جابه‌جایی ترکیبی نمی‌سازد یا یکی از مهره‌ها قفل است.")
 	_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
-	_refresh_board(move_succeeded or _animate_all_tiles, _pending_swap)
 	if move_succeeded:
-		_play_match_break_effects()
-		_play_special_activation_effects()
+		_run_resolution_sequence(_pending_swap)
 	else:
 		# Ordinary gems that do not create a match may still be nudged.
 		# The visual swap returns to its original cells and never spends a move.
 		_animate_rejected_swap(first, index)
-	if game.moves_left == 0 and not level_finished_sent:
-		_finish_level(game.is_objective_complete(target_score))
 
 
 func show_hint() -> void:
@@ -478,6 +463,31 @@ func _finish_board_animation() -> void:
 		tile_buttons[i].disabled = not game.is_cell_active(i) or game.cells[i] < 0
 
 
+func _run_resolution_sequence(swap_pair: Array[int] = []) -> void:
+	# Keep input locked for the entire visual turn. Logical resolution is already
+	# calculated by GameState, but its visual phases are deliberately serialized.
+	_is_animating = true
+	resolution_phase_changed.emit("special_effects")
+	_play_special_activation_effects()
+	if not game.last_special_activations.is_empty():
+		await get_tree().create_timer(0.58).timeout
+
+	resolution_phase_changed.emit("clear_effects")
+	await _play_match_break_effects()
+
+	resolution_phase_changed.emit("gravity")
+	_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
+	_refresh_board(true, swap_pair)
+	while _is_animating:
+		await get_tree().process_frame
+
+	resolution_phase_changed.emit("ready")
+	if game.is_objective_complete(target_score):
+		_finish_level(true)
+	elif game.moves_left <= 0:
+		_finish_level(false)
+
+
 func _finish_level(won: bool) -> void:
 	if level_finished_sent:
 		return
@@ -502,6 +512,9 @@ func _play_match_break_effects() -> void:
 		if cascade_position > 0:
 			await get_tree().create_timer(0.50).timeout
 		_play_cascade_break_effects(cascade_ids[cascade_position])
+		# Let the complete break animation finish before revealing the next wave
+		# or allowing the gravity phase to begin.
+		await get_tree().create_timer(0.40).timeout
 
 
 func _play_cascade_break_effects(cascade_index: int) -> void:
