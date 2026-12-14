@@ -10,6 +10,7 @@ const DIFFICULTY_COUNTS: Array[int] = [5, 4, 3, 2, 1]
 const BONUS_AFTER_CHAPTER: int = 15
 const CHAPTER_SIZE: int = 16
 const CHAPTER_COUNT: int = 4
+const POINTS_PER_TILE: int = 10
 
 var LEVELS: Array[Dictionary] = []
 var unlocked_level: int = 1
@@ -155,7 +156,7 @@ func _stars_for_score(config: Dictionary, final_score: int) -> int:
 	# changing the objective or making stage completion dependent on stars.
 	var target_count := maxi(1, int(config.get("goal_color_count", 1)))
 	var obstacle_count := int(config.get("chain_target", 0)) + int(config.get("ice_target", 0))
-	var score_reference := (target_count + obstacle_count) * GameState.POINTS_PER_TILE
+	var score_reference := (target_count + obstacle_count) * POINTS_PER_TILE
 	if final_score >= score_reference * 3:
 		return 3
 	if final_score >= score_reference * 2:
