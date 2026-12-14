@@ -411,9 +411,14 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 				continue
 			# Animate only when the gem itself changed position/type. Changes to
 			# chain or ice overlays must never make an otherwise stationary gem move.
-			var changed: bool = _previous_cells.size() == tile_buttons.size() and (
-				_previous_cells[i] != game.cells[i]
-				or _previous_specials[i] != game.special_types[i]
+			# Cell values alone do not identify a gem: two different gems can
+			# share the same colour and booster type. Gravity provenance is the
+			# authoritative signal that a gem physically moved into this cell.
+			var changed: bool = _gravity_source_by_destination.has(i) or _spawned_cell_lookup.has(i) or (
+				_previous_cells.size() == tile_buttons.size() and (
+					_previous_cells[i] != game.cells[i]
+					or _previous_specials[i] != game.special_types[i]
+				)
 			)
 			if not _animate_all_tiles and not changed:
 				continue
