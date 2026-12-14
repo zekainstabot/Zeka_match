@@ -565,6 +565,25 @@ func _test_board_view() -> void:
 	_check(remote_unaffected_tile.position == remote_unaffected_position, "distant gem never starts moving during a local fall")
 	await create_timer(0.45).timeout
 	_check(local_unaffected_tile.position == local_unaffected_position and remote_unaffected_tile.position == remote_unaffected_position, "unaffected neighbouring and distant gems stay fixed for the full fall animation")
+
+	# Movement provenance must animate a gem even when its colour and special
+	# type happen to equal the values previously displayed at the destination.
+	var same_colour_source := 4 * GameState.WIDTH + 2
+	var same_colour_destination := 5 * GameState.WIDTH + 2
+	var same_colour_tile: Button = board.tile_buttons[same_colour_destination]
+	var same_colour_source_position: Vector2 = board.tile_buttons[same_colour_source].position
+	board._capture_board_state()
+	board.game.last_gravity_movements.clear()
+	board.game.last_gravity_movements.append({
+		"from": same_colour_source,
+		"to": same_colour_destination,
+		"kind": board.game.cells[same_colour_destination],
+		"special": board.game.special_types[same_colour_destination]
+	})
+	board.game.last_spawned_cells.clear()
+	board._refresh_board(true)
+	_check(same_colour_tile.position == same_colour_source_position, "gravity provenance animates a gem even when its colour and special type are unchanged")
+	await create_timer(0.45).timeout
 	board.game.cells[0] = -1
 	board._refresh_board()
 	_check(not board.tile_buttons[0].painter.show_gem, "empty gravity cell is rendered without a replacement gem")
