@@ -14,16 +14,16 @@ This roadmap borrows broad, proven Match-3 product patterns while keeping Zeka M
 ### Phase 1 — Core match quality and reliability
 1. Stabilize match resolution, special-piece combinations, cascade order, and gravity provenance.
 2. Finish clear/fall/refill animations so newly spawned gems never visually overlap the previous clear effect.
-3. Add deterministic regression tests for edge cases and repeated play.
+3. Add deterministic regression tests for edge cases and forward-only progression.
 4. Balance the existing 64 stages by objective difficulty, move limits, and obstacle layout.
-5. Verify save migration, replay behavior, and Android startup/export.
+5. Verify save migration, forward-only progression behavior, and Android startup/export.
 
 **Exit criteria:** headless tests pass, signed APK export succeeds, and the main gameplay loop is checked on a real Android device.
 
 ### Phase 2 — Campaign progression
 1. Add a dedicated stage-map screen with locked, unlocked, completed, and bonus-stage states.
 2. Show chapter identity and the next milestone without overwhelming the player.
-3. Keep first-completion coin rewards separate from replay rewards.
+3. Grant completion rewards only when a stage is first passed; completed stages are not replayable.
 4. Add a small, clear reward presentation after each completed stage.
 
 ### Phase 3 — Zeka world / decoration meta-game
