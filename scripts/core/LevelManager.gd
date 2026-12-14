@@ -10,7 +10,6 @@ const DIFFICULTY_COUNTS: Array[int] = [5, 4, 3, 2, 1]
 const BONUS_AFTER_CHAPTER: int = 15
 const CHAPTER_SIZE: int = 16
 const CHAPTER_COUNT: int = 4
-const POINTS_PER_TILE: int = 10
 
 var LEVELS: Array[Dictionary] = []
 var unlocked_level: int = 1
@@ -151,38 +150,13 @@ func is_completed(level_number: int) -> bool:
 	return int(saved_value) > 0
 
 
-func _stars_for_score(config: Dictionary, final_score: int) -> int:
-	# A win always earns one star. Higher tiers reward score efficiency without
-	# changing the objective or making stage completion dependent on stars.
-	var target_count := maxi(1, int(config.get("goal_color_count", 1)))
-	var obstacle_count := int(config.get("chain_target", 0)) + int(config.get("ice_target", 0))
-	var score_reference := (target_count + obstacle_count) * POINTS_PER_TILE
-	if final_score >= score_reference * 3:
-		return 3
-	if final_score >= score_reference * 2:
-		return 2
-	return 1
-
-
-func get_level_stars(level_number: int) -> int:
-	if level_number < 1 or level_number > LEVELS.size():
-		return 0
-	var saved_value = completed_levels.get(str(level_number), false)
-	if saved_value is bool:
-		return 1 if saved_value else 0
-	return clampi(int(saved_value), 0, 3)
-
-
-func complete_level(level_number: int, final_score: int = 0) -> Dictionary:
+func complete_level(level_number: int, _final_score: int = 0) -> Dictionary:
 	if level_number < 1 or level_number > LEVELS.size():
 		return {}
 	var config: Dictionary = get_level(level_number)
 	var key := str(level_number)
 	var first_completion: bool = not is_completed(level_number)
-	var previous_stars := get_level_stars(level_number)
-	var earned_stars := _stars_for_score(config, final_score)
-	var best_stars := maxi(previous_stars, earned_stars)
-	completed_levels[key] = best_stars
+	completed_levels[key] = true
 	var coin_reward: int = 0
 	var zeka_reward: int = 0
 	if first_completion:
@@ -197,11 +171,7 @@ func complete_level(level_number: int, final_score: int = 0) -> Dictionary:
 		"coins": coin_reward,
 		"zeka_coins": zeka_reward,
 		"first_completion": first_completion,
-		"is_bonus": bool(config.get("is_bonus", false)),
-		"stars": best_stars,
-		"earned_stars": earned_stars,
-		"previous_stars": previous_stars,
-		"stars_improved": best_stars > previous_stars
+		"is_bonus": bool(config.get("is_bonus", false))
 	}
 
 
