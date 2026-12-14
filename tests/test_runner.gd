@@ -701,8 +701,9 @@ func _test_deep_regressions() -> void:
 	var rocket_game := GameState.new()
 	rocket_game.start_new_game(10, {"board_shape": "square"})
 	rocket_game.cells.fill(0)
-	rocket_game.special_types[3] = GameState.SPECIAL_ROCKET_H
-	var rocket_clear: Dictionary = {3: true}
+	var rocket_center := 3 * GameState.WIDTH + 3
+	rocket_game.special_types[rocket_center] = GameState.SPECIAL_ROCKET_H
+	var rocket_clear: Dictionary = {rocket_center: true}
 	rocket_game._expand_special_effects(rocket_clear, -1)
 	var rocket_row_complete := true
 	for col in range(GameState.WIDTH):
@@ -717,6 +718,7 @@ func _test_deep_regressions() -> void:
 	for index in range(rainbow_game.cells.size()):
 		rainbow_game.cells[index] = index % GameState.KIND_COUNT
 	rainbow_game.cells[24] = 4
+	rainbow_game.special_types[24] = GameState.SPECIAL_RAINBOW
 	var rainbow_clear: Dictionary = {24: true}
 	rainbow_game._expand_special_effects(rainbow_clear, 2)
 	var rainbow_targets_valid := rainbow_clear.has(24)
