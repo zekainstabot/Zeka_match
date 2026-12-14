@@ -698,6 +698,23 @@ func _test_deep_regressions() -> void:
 	_check(not event_queue.was_processed(12) and event_queue.pending_count() == 0, "queue clear resets pending and processed state")
 	_check(event_queue.enqueue(12) and event_queue.pop_next() == 12, "cleared queue can be reused for a new turn")
 
+	# Priority order is deterministic, and equal-priority events remain FIFO.
+	var priority_queue = ResolutionEventQueue.new()
+	_check(priority_queue.enqueue(40, 3), "priority queue accepts propeller activation")
+	_check(priority_queue.enqueue(41, 0), "priority queue accepts rocket activation")
+	_check(priority_queue.enqueue(42, 2), "priority queue accepts rainbow activation")
+	_check(priority_queue.enqueue(43, 1), "priority queue accepts bomb activation")
+	_check(priority_queue.enqueue(44, 0), "priority queue accepts second rocket activation")
+	_check(priority_queue.pop_next() == 41, "rockets run before lower-priority boosters")
+	_check(priority_queue.pop_next() == 44, "same-priority rockets preserve their enqueue order")
+	_check(priority_queue.pop_next() == 43, "bomb runs after rockets and before rainbow")
+	_check(priority_queue.pop_next() == 42, "rainbow runs after bomb")
+	_check(priority_queue.pop_next() == 40, "propeller runs after rainbow")
+	_check(priority_queue.enqueue(45, 0), "new resolution accepts a fresh rocket activation")
+	_check(priority_queue.pop_next() == 45, "fresh activation is processed after prior queue was drained")
+	priority_queue.clear()
+	_check(priority_queue.enqueue(40, 0) and priority_queue.pop_next() == 40, "processed cells can activate again after resolution reset")
+
 	# Geometry and input invariants across non-rectangular boards.
 	var shaped := GameState.new()
 	shaped.start_new_game(12, {"board_shape": "diamond"})
