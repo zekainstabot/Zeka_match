@@ -565,7 +565,7 @@ func _expand_special_effects(clear_lookup: Dictionary, rainbow_kind: int) -> voi
 	for key in clear_lookup.keys():
 		var index := int(key)
 		if index >= 0 and index < special_types.size() and special_types[index] > SPECIAL_NONE:
-			queue.enqueue(index)
+			queue.enqueue(index, _special_activation_priority(special_types[index]))
 	while queue.has_pending():
 		var index: int = queue.pop_next()
 		var special_type := special_types[index]
@@ -636,7 +636,23 @@ func _add_clear_cell(clear_lookup: Dictionary, queue, index: int) -> void:
 	if not clear_lookup.has(index):
 		clear_lookup[index] = true
 	if special_types[index] > SPECIAL_NONE:
-		queue.enqueue(index)
+		queue.enqueue(index, _special_activation_priority(special_types[index]))
+
+
+func _special_activation_priority(special_type: int) -> int:
+	match special_type:
+		SPECIAL_ROCKET_H, SPECIAL_ROCKET_V:
+			return 0
+		SPECIAL_BOMB:
+			return 1
+		SPECIAL_RAINBOW:
+			return 2
+		SPECIAL_PROPELLER:
+			return 3
+		SPECIAL_ZEKA_GUARDIAN:
+			return 4
+		_:
+			return 100
 
 
 func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Array[int], cascade_index: int = 0) -> void:
