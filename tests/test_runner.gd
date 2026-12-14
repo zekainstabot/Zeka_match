@@ -50,9 +50,13 @@ func _test_campaign() -> void:
 	completion_manager.unlocked_level = 1
 	completion_manager.regular_coins = 0
 	completion_manager.zeka_coins = 0
+	_check(completion_manager.can_play_level(1), "only the current unlocked stage can be started")
 	var first_finish: Dictionary = completion_manager.complete_level(1, 999999)
 	_check(completion_manager.is_completed(1), "finishing a stage records it as completed")
 	_check(completion_manager.unlocked_level == 2, "finishing a stage unlocks the next stage")
+	_check(not completion_manager.can_play_level(1), "a completed stage cannot be played again")
+	_check(completion_manager.can_play_level(2), "the player can move forward to the newly unlocked stage")
+	_check(not completion_manager.can_play_level(3), "future stages remain unavailable until the current stage is passed")
 	_check(int(first_finish.get("zeka_coins", 0)) == 1, "first stage completion grants one Zeka coin")
 	var repeat_finish: Dictionary = completion_manager.complete_level(1, 1)
 	_check(not bool(repeat_finish.get("first_completion", true)), "replaying a completed stage does not count as a first completion")
