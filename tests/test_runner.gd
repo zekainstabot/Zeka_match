@@ -59,8 +59,8 @@ func _test_campaign() -> void:
 	_check(not completion_manager.can_play_level(3), "future stages remain unavailable until the current stage is passed")
 	_check(int(first_finish.get("zeka_coins", 0)) == 1, "first stage completion grants one Zeka coin")
 	var repeat_finish: Dictionary = completion_manager.complete_level(1, 1)
-	_check(not bool(repeat_finish.get("first_completion", true)), "replaying a completed stage does not count as a first completion")
-	_check(int(repeat_finish.get("zeka_coins", 0)) == 0, "replaying a completed stage does not grant another Zeka coin")
+	_check(not bool(repeat_finish.get("first_completion", true)), "duplicate completion calls do not count as a first completion")
+	_check(int(repeat_finish.get("zeka_coins", 0)) == 0, "duplicate completion calls do not grant another Zeka coin")
 
 func _test_game_state() -> void:
 	var game = GameState.new()
