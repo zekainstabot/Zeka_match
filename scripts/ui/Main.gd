@@ -127,7 +127,11 @@ func _show_home() -> void:
 	var stage_number := _make_label("%s" % current_stage, 64)
 	stage_number.add_theme_color_override("font_color", Color("#ffd45e"))
 	content.add_child(stage_number)
-	var stage_hint := _make_label("آماده‌ای رکورد بعدی را ثبت کنی؟", 16)
+	var campaign_finished := levels.is_completed(levels.get_level_count())
+	var stage_hint := _make_label(
+		"تبریک! تمام مراحل کمپین را پشت سر گذاشتی." if campaign_finished else "مرحله بعدی در انتظارت است؛ رو به جلو حرکت کن!",
+		16
+	)
 	content.add_child(stage_hint)
 
 	var wallet_panel := PanelContainer.new()
@@ -140,8 +144,9 @@ func _show_home() -> void:
 	wallet_label = _make_label(_wallet_text(), 16)
 	wallet_panel.add_child(wallet_label)
 
-	var play_button := _make_button("شروع مرحله %s  ▶" % current_stage, _start_current_level)
-	content.add_child(play_button)
+	if not campaign_finished:
+		var play_button := _make_button("ادامه از مرحله %s  ▶" % current_stage, _start_current_level)
+		content.add_child(play_button)
 
 	var bottom_space := Control.new()
 	bottom_space.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -183,7 +188,7 @@ func _mechanic_tip(config: Dictionary) -> String:
 
 
 func _start_level(number: int) -> void:
-	if not levels.is_unlocked(number):
+	if not levels.can_play_level(number):
 		return
 	current_level = number
 	var config: Dictionary = levels.get_level(number)
@@ -346,6 +351,8 @@ func _show_level_result(won: bool, final_score: int, reward: Dictionary) -> void
 		layout.add_child(_make_label("مرحله تکمیل شد!\n%s" % reward_text, 19))
 		if current_level < levels.get_level_count():
 			layout.add_child(_make_button("مرحله بعدی", _start_level.bind(current_level + 1)))
+		else:
+			layout.add_child(_make_label("تبریک! تمام مراحل کمپین را کامل کردی.", 20))
 	else:
 		layout.add_child(_make_label("حرکت‌ها تمام شد!", 23))
 		layout.add_child(_make_label("امتیاز این تلاش: %s" % final_score, 17))
