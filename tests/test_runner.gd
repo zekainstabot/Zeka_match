@@ -461,10 +461,10 @@ func _test_board_view() -> void:
 
 	# A move's visual phases must be serialized: booster, clear, gravity, input.
 	var phase_order: Array[String] = []
-	var input_locked_through_phases := true
+	var input_lock_samples: Array[bool] = []
 	var phase_callback := func(phase: String) -> void:
 		phase_order.append(phase)
-		input_locked_through_phases = input_locked_through_phases and board._is_animating
+		input_lock_samples.append(board._is_animating)
 	board.resolution_phase_changed.connect(phase_callback)
 	board.game.last_special_activations = [
 		{"cell": 24, "type": GameState.SPECIAL_ROCKET_H}
@@ -477,6 +477,9 @@ func _test_board_view() -> void:
 	board._run_resolution_sequence()
 	await create_timer(1.15).timeout
 	board.resolution_phase_changed.disconnect(phase_callback)
+	var input_locked_through_phases := input_lock_samples.size() == 4
+	for was_locked in input_lock_samples:
+		input_locked_through_phases = input_locked_through_phases and was_locked
 	_check(phase_order == ["special_effects", "clear_effects", "gravity", "ready"], "turn phases run in booster-clear-gravity order")
 	_check(input_locked_through_phases and not board._is_animating, "player input stays locked until all visual phases finish")
 	board.game.last_special_activations.clear()
