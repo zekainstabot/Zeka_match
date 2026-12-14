@@ -27,14 +27,14 @@ func pop_next() -> int:
 		return -1
 	var best_index := 0
 	for i in range(1, _pending.size()):
-		var candidate: Dictionary = _pending[i]
-		var best: Dictionary = _pending[best_index]
+		var candidate: Dictionary = _pending[i] as Dictionary
+		var best: Dictionary = _pending[best_index] as Dictionary
 		if int(candidate["priority"]) < int(best["priority"]) or (
 			int(candidate["priority"]) == int(best["priority"])
 			and int(candidate["sequence"]) < int(best["sequence"])
 		):
 			best_index = i
-	var event: Dictionary = _pending.pop_at(best_index)
+	var event: Dictionary = _pending.pop_at(best_index) as Dictionary
 	var cell_index := int(event["cell"])
 	_processed[cell_index] = true
 	return cell_index
