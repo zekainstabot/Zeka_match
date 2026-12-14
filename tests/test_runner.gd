@@ -1,6 +1,7 @@
 extends SceneTree
 
 const GameState = preload("res://scripts/core/GameState.gd")
+const ResolutionEventQueue = preload("res://scripts/core/ResolutionEventQueue.gd")
 const LevelManager = preload("res://scripts/core/LevelManager.gd")
 const GemTile = preload("res://scripts/ui/GemTile.gd")
 const BoardView = preload("res://scripts/ui/BoardView.gd")
@@ -677,6 +678,26 @@ func _test_advanced_invariants() -> void:
 
 
 func _test_deep_regressions() -> void:
+	# The event queue guarantees FIFO order and exactly-once activation even
+	# when overlapping boosters try to enqueue the same cell repeatedly.
+	var event_queue = ResolutionEventQueue.new()
+	_check(event_queue.pending_count() == 0 and not event_queue.has_pending(), "resolution queue starts empty")
+	_check(not event_queue.enqueue(-1), "resolution queue rejects negative cell indices")
+	_check(event_queue.enqueue(12), "resolution queue accepts its first activation")
+	_check(not event_queue.enqueue(12), "resolution queue deduplicates a repeated pending activation")
+	_check(event_queue.enqueue(5), "resolution queue accepts a second distinct activation")
+	_check(event_queue.enqueue(19), "resolution queue accepts a third distinct activation")
+	_check(event_queue.pending_count() == 3, "overlapping effects leave only unique pending activations")
+	_check(event_queue.pop_next() == 12, "resolution queue preserves first-in first-out order")
+	_check(event_queue.was_processed(12), "dequeued activation is marked processed")
+	_check(not event_queue.enqueue(12), "processed activation cannot be scheduled again")
+	_check(event_queue.pop_next() == 5, "second activation follows the first")
+	_check(event_queue.pop_next() == 19, "third activation follows the second")
+	_check(not event_queue.has_pending() and event_queue.pop_next() == -1, "empty queue safely returns its sentinel")
+	event_queue.clear()
+	_check(not event_queue.was_processed(12) and event_queue.pending_count() == 0, "queue clear resets pending and processed state")
+	_check(event_queue.enqueue(12) and event_queue.pop_next() == 12, "cleared queue can be reused for a new turn")
+
 	# Geometry and input invariants across non-rectangular boards.
 	var shaped := GameState.new()
 	shaped.start_new_game(12, {"board_shape": "diamond"})
