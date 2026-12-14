@@ -435,6 +435,9 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			var origin_index := int(_gravity_source_by_destination.get(i, -1))
 			if origin_index >= 0 and origin_index < tile_buttons.size():
 				ghost.position = tile_buttons[origin_index].position
+				if not _gravity_hidden_tiles.has(origin_index):
+					tile_buttons[origin_index].modulate = Color(1, 1, 1, 0)
+					_gravity_hidden_tiles.append(origin_index)
 			else:
 				var col := i % GameState.WIDTH
 				var row := int(i / GameState.WIDTH)
