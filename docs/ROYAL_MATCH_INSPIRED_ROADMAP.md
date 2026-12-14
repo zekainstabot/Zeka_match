@@ -26,8 +26,6 @@ This roadmap borrows broad, proven Match-3 product patterns while keeping Zeka M
 3. Keep first-completion coin rewards separate from replay rewards.
 4. Add a small, clear reward presentation after each completed stage.
 
-**Design rule:** stars are a record of performance, not a gate that prevents campaign progress.
-
 ### Phase 3 — Zeka world / decoration meta-game
 1. Introduce one compact home area with a clear visual theme.
 2. Let players spend earned campaign tokens or a dedicated non-premium resource on a sequence of visible restoration/build tasks.
