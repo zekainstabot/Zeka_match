@@ -150,6 +150,12 @@ func is_completed(level_number: int) -> bool:
 	return int(saved_value) > 0
 
 
+func can_play_level(level_number: int) -> bool:
+	# Campaign progression is forward-only: completed stages are never replayed.
+	# An unfinished current stage remains available after a loss.
+	return level_number == unlocked_level and level_number >= 1 and level_number <= LEVELS.size() and not is_completed(level_number)
+
+
 func complete_level(level_number: int, _final_score: int = 0) -> Dictionary:
 	if level_number < 1 or level_number > LEVELS.size():
 		return {}
