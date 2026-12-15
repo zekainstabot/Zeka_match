@@ -578,11 +578,6 @@ func _run_resolution_sequence(swap_pair: Array[int] = []) -> void:
 	if not game.last_special_activations.is_empty():
 		await get_tree().create_timer(0.58).timeout
 
-	# GameState has already resolved the swap and cascades. Refresh the real
-	# board now so surviving/replacement gems show their new colours immediately;
-	# the following break effects draw the cleared gems as separate overlays.
-	_refresh_board()
-
 	resolution_phase_changed.emit("clear_effects")
 	await _play_match_break_effects()
 
