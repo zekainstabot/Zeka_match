@@ -5,6 +5,7 @@ const WIDTH: int = 7
 const HEIGHT: int = 7
 const ResolutionEventQueue = preload("res://scripts/core/ResolutionEventQueue.gd")
 const KIND_COUNT: int = 5
+const MAX_CASCADE_WAVES: int = 100
 const STARTING_MOVES: int = 30
 const POINTS_PER_TILE: int = 10
 const SPECIAL_NONE: int = 0
@@ -132,8 +133,18 @@ func _generate_clean_board() -> void:
 				cells[cell_index] = -1
 				continue
 			cells[cell_index] = randi_range(0, KIND_COUNT - 1)
-			while _would_match_at(cell_index):
+			# Never let an unlucky board pattern trap generation in an unbounded
+			# reroll loop. Try a bounded number of random colours, then inspect
+			# every colour once before accepting the least-bad fallback.
+			var rerolls := 0
+			while _would_match_at(cell_index) and rerolls < KIND_COUNT * 4:
 				cells[cell_index] = randi_range(0, KIND_COUNT - 1)
+				rerolls += 1
+			if _would_match_at(cell_index):
+				for candidate_kind in range(KIND_COUNT):
+					cells[cell_index] = candidate_kind
+					if not _would_match_at(cell_index):
+						break
 	if not has_possible_moves():
 		shuffle_board()
 
@@ -316,7 +327,9 @@ func shuffle_board() -> void:
 				special_types[index] = SPECIAL_NONE
 		if _find_matches().is_empty() and has_possible_moves():
 			return
-	_generate_clean_board()
+	# A pathological board must not recurse forever. Leave the current
+	# arrangement in place; the explicit shuffle action remains available.
+	return
 
 
 func _is_valid_match_swap(first: int, second: int) -> bool:
@@ -472,7 +485,7 @@ func _hit_chain(cell_index: int, hit_this_cascade: Dictionary) -> void:
 func _resolve_all_matches(preferred_special_cell: int = -1) -> void:
 	var matches: Array = _find_matches()
 	var cascade_index := 0
-	while not matches.is_empty():
+	while not matches.is_empty() and cascade_index < MAX_CASCADE_WAVES:
 		var clear_lookup: Dictionary = {}
 		for cell_index in matches:
 			clear_lookup[int(cell_index)] = true
@@ -491,6 +504,8 @@ func _resolve_all_matches(preferred_special_cell: int = -1) -> void:
 		_clear_cells_and_apply_gravity(clear_lookup, matched_cells, cascade_index)
 		cascade_index += 1
 		matches = _find_matches()
+	if not matches.is_empty():
+		push_warning("Cascade resolution stopped after %d waves to prevent an endless chain." % MAX_CASCADE_WAVES)
 
 	# Do not auto-shuffle the whole board after a clear: untouched columns
 	# must remain exactly as they were. The player can use the shuffle action
