@@ -184,19 +184,65 @@ func _perform_drag_swap(first: int, second: int) -> void:
 	selected_index = -1
 	hint_pair.clear()
 	_capture_board_state()
+	_attempt_animated_swap(first, second)
+
+
+
+func _attempt_animated_swap(first: int, second: int) -> void:
+	if first < 0 or second < 0 or first >= tile_buttons.size() or second >= tile_buttons.size():
+		return
+	if _is_animating or not game.is_adjacent(first, second):
+		return
+	_is_animating = true
+	var first_tile: Button = tile_buttons[first]
+	var second_tile: Button = tile_buttons[second]
+	var first_ghost := GemTile.new()
+	var second_ghost := GemTile.new()
+	for ghost in [first_ghost, second_ghost]:
+		ghost.custom_minimum_size = Vector2.ZERO
+		ghost.size = first_tile.size
+		ghost.focus_mode = Control.FOCUS_NONE
+		ghost.disabled = true
+		ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ghost.text = ""
+		ghost.z_index = 30
+		add_child(ghost)
+	first_ghost.set_gem_visual(game.cells[first], TILE_COLORS[game.cells[first]], true, game.special_types[first], game.chain_layers[first], game.ice_layers[first], game.crate_layers[first])
+	second_ghost.set_gem_visual(game.cells[second], TILE_COLORS[game.cells[second]], true, game.special_types[second], game.chain_layers[second], game.ice_layers[second], game.crate_layers[second])
+	first_ghost.global_position = first_tile.global_position
+	second_ghost.global_position = second_tile.global_position
+	first_tile.modulate = Color(1, 1, 1, 0)
+	second_tile.modulate = Color(1, 1, 1, 0)
+
+	var outward := create_tween().set_parallel(true)
+	outward.tween_property(first_ghost, "global_position", second_tile.global_position, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	outward.tween_property(second_ghost, "global_position", first_tile.global_position, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	await outward.finished
+
 	var move_succeeded := game.try_swap(first, second)
 	if move_succeeded:
-		message_changed.emit("ترکیب موفق! زنجیر و یخ پاک‌شده: %s / %s" % [game.chains_cleared, game.ice_cleared])
 		_pending_swap = [first, second]
+		message_changed.emit("ترکیب موفق! زنجیر و یخ پاک‌شده: %s / %s" % [game.chains_cleared, game.ice_cleared])
 		_emit_stats()
-	else:
-		message_changed.emit("ترکیبی ساخته نشد؛ مهره‌ها به جای قبلی برگشتند.")
-	_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
-	if move_succeeded:
+		_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
+		first_tile.modulate = Color.WHITE
+		second_tile.modulate = Color.WHITE
+		first_ghost.queue_free()
+		second_ghost.queue_free()
 		_run_resolution_sequence(_pending_swap)
-	else:
-		_refresh_board(false)
-		_animate_rejected_swap(first, second)
+		return
+
+	message_changed.emit("ترکیبی ساخته نشد؛ مهره‌ها برگشتند.")
+	var returning := create_tween().set_parallel(true)
+	returning.tween_property(first_ghost, "global_position", first_tile.global_position, 0.17).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	returning.tween_property(second_ghost, "global_position", second_tile.global_position, 0.17).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await returning.finished
+	first_tile.modulate = Color.WHITE
+	second_tile.modulate = Color.WHITE
+	first_ghost.queue_free()
+	second_ghost.queue_free()
+	_is_animating = false
+	_refresh_board()
 
 
 func _animate_rejected_swap(first: int, second: int) -> void:
@@ -271,20 +317,7 @@ func _on_tile_pressed(index: int) -> void:
 	var first: int = selected_index
 	selected_index = -1
 	_capture_board_state()
-	var move_succeeded := game.try_swap(first, index)
-	if move_succeeded:
-		message_changed.emit("ترکیب موفق! زنجیر و یخ پاک‌شده: %s / %s" % [game.chains_cleared, game.ice_cleared])
-		_pending_swap = [first, index]
-		_emit_stats()
-	else:
-		message_changed.emit("این جابه‌جایی ترکیبی نمی‌سازد یا یکی از مهره‌ها قفل است.")
-	_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
-	if move_succeeded:
-		_run_resolution_sequence(_pending_swap)
-	else:
-		# Ordinary gems that do not create a match may still be nudged.
-		# The visual swap returns to its original cells and never spends a move.
-		_animate_rejected_swap(first, index)
+	_attempt_animated_swap(first, index)
 
 
 func show_hint() -> void:
