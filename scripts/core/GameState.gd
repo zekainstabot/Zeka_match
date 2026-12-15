@@ -184,7 +184,7 @@ func try_swap(first: int, second: int) -> bool:
 		_swap_specials(first, second)
 		return false
 	moves_left -= 1
-	_resolve_all_matches(second)
+	_resolve_one_match_wave(second, 0)
 	return true
 
 
@@ -214,7 +214,6 @@ func activate_propeller(propeller_cell: int, target_cell: int = -1) -> bool:
 	special_types[propeller_cell] = SPECIAL_NONE
 	_expand_special_effects(clear_lookup, -1)
 	_clear_cells_and_apply_gravity(clear_lookup, [])
-	_resolve_all_matches()
 	return true
 
 
@@ -275,7 +274,6 @@ func _resolve_special_swap(first: int, second: int, first_type: int, second_type
 		clear_lookup[second] = true
 	_expand_special_effects(clear_lookup, -1)
 	_clear_cells_and_apply_gravity(clear_lookup, [])
-	_resolve_all_matches()
 
 
 func _random_target_cell(exclude_cell: int) -> int:
@@ -484,29 +482,50 @@ func _hit_chain(cell_index: int, hit_this_cascade: Dictionary) -> void:
 	chains_cleared += 1
 
 
-func _resolve_all_matches(preferred_special_cell: int = -1) -> void:
+func _resolve_one_match_wave(preferred_special_cell: int = -1, cascade_index: int = 0) -> bool:
 	var matches: Array = _find_matches()
+	if matches.is_empty():
+		return false
+
+	var clear_lookup: Dictionary = {}
+	for cell_index in matches:
+		clear_lookup[int(cell_index)] = true
+
+	var creation := _find_special_creation(matches, preferred_special_cell)
+	if not creation.is_empty():
+		var created_at := int(creation.cell)
+		special_types[created_at] = int(creation.type)
+		clear_lookup.erase(created_at)
+
+	_expand_special_effects(clear_lookup, -1)
+	var matched_cells: Array[int] = []
+	for cell_index in matches:
+		matched_cells.append(int(cell_index))
+	_clear_cells_and_apply_gravity(clear_lookup, matched_cells, cascade_index)
+	return true
+
+
+# Gameplay resolves one wave at a time so the board can animate its fall
+# before the next automatic match is calculated.
+func resolve_next_cascade() -> bool:
+	last_special_activations.clear()
+	last_special_clear_cells.clear()
+	last_cleared_gems.clear()
+	last_gravity_movements.clear()
+	last_spawned_cells.clear()
+	return _resolve_one_match_wave(-1, 0)
+
+
+# Retained as a synchronous helper for model-level tests and simulations.
+# The live board uses resolve_next_cascade() between visible animation phases.
+func _resolve_all_matches(preferred_special_cell: int = -1) -> void:
 	var cascade_index := 0
-	while not matches.is_empty() and cascade_index < MAX_CASCADE_WAVES:
-		var clear_lookup: Dictionary = {}
-		for cell_index in matches:
-			clear_lookup[int(cell_index)] = true
-
-		var creation := _find_special_creation(matches, preferred_special_cell)
+	while cascade_index < MAX_CASCADE_WAVES:
+		if not _resolve_one_match_wave(preferred_special_cell, cascade_index):
+			break
 		preferred_special_cell = -1
-		if not creation.is_empty():
-			var created_at := int(creation.cell)
-			special_types[created_at] = int(creation.type)
-			clear_lookup.erase(created_at)
-
-		_expand_special_effects(clear_lookup, -1)
-		var matched_cells: Array[int] = []
-		for cell_index in matches:
-			matched_cells.append(int(cell_index))
-		_clear_cells_and_apply_gravity(clear_lookup, matched_cells, cascade_index)
 		cascade_index += 1
-		matches = _find_matches()
-	if not matches.is_empty():
+	if cascade_index >= MAX_CASCADE_WAVES and not _find_matches().is_empty():
 		push_warning("Cascade resolution stopped after %d waves to prevent an endless chain." % MAX_CASCADE_WAVES)
 
 	# Do not auto-shuffle the whole board after a clear: untouched columns
