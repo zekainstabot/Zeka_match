@@ -682,14 +682,22 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 		_hit_chain(index, chain_hits)
 		var matched_row := int(index / WIDTH)
 		var matched_col := index % WIDTH
+		if matched_row > 0:
+			_hit_chain(index - WIDTH, chain_hits)
+		if matched_row < HEIGHT - 1:
+			_hit_chain(index + WIDTH, chain_hits)
+		if matched_col > 0:
+			_hit_chain(index - 1, chain_hits)
+		if matched_col < WIDTH - 1:
+			_hit_chain(index + 1, chain_hits)
 		for neighbour in [index - WIDTH, index + WIDTH, index - 1, index + 1]:
-			if neighbour < 0 or neighbour >= cells.size() or not is_cell_active(neighbour):
+			if neighbour < 0 or neighbour >= cells.size():
 				continue
 			if (neighbour == index - WIDTH and matched_row == 0) or (neighbour == index + WIDTH and matched_row == HEIGHT - 1):
 				continue
 			if (neighbour == index - 1 and matched_col == 0) or (neighbour == index + 1 and matched_col == WIDTH - 1):
 				continue
-			if crate_layers[neighbour] > 0 and not crate_hits.has(neighbour):
+			if is_cell_active(neighbour) and crate_layers[neighbour] > 0 and not crate_hits.has(neighbour):
 				crate_hits[neighbour] = true
 	for crate_key in crate_hits.keys():
 		var crate_index := int(crate_key)
@@ -698,16 +706,6 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 			crate_layers[crate_index] = 0
 			crates_cleared += 1
 			clear_lookup[crate_index] = true
-		var row := int(index / WIDTH)
-		var col := index % WIDTH
-		if row > 0:
-			_hit_chain(index - WIDTH, chain_hits)
-		if row < HEIGHT - 1:
-			_hit_chain(index + WIDTH, chain_hits)
-		if col > 0:
-			_hit_chain(index - 1, chain_hits)
-		if col < WIDTH - 1:
-			_hit_chain(index + 1, chain_hits)
 
 	for key in clear_lookup.keys():
 		var index := int(key)
