@@ -81,7 +81,6 @@ func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictiona
 		if crate_index >= 0 and crate_index < crate_layers.size() and active_cells[crate_index]:
 			crate_layers[crate_index] = maxi(1, int(level_config.get("crate_hits", 1)))
 			crate_target += 1
-			cells[crate_index] = -1
 	_load_best_score()
 	_generate_clean_board()
 	# The clean-board generator fills active cells; restore configured crate blockers afterwards.
