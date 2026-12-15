@@ -566,6 +566,20 @@ func _test_board_view() -> void:
 	await create_timer(0.45).timeout
 	_check(local_unaffected_tile.position == local_unaffected_position and remote_unaffected_tile.position == remote_unaffected_position, "unaffected neighbouring and distant gems stay fixed for the full fall animation")
 
+	# Regression: a replacement gem may already exist in GameState while the
+	# break effect is playing, but it must stay visually hidden until that beat ends.
+	var break_cell := 3 * GameState.WIDTH + 3
+	board.game.last_cleared_gems = [
+		{"cell": break_cell, "kind": 2, "special": GameState.SPECIAL_NONE, "cascade": 0}
+	]
+	board.tile_buttons[break_cell].visible = true
+	board._play_match_break_effects()
+	await create_timer(0.10).timeout
+	_check(not board.tile_buttons[break_cell].visible, "replacement gem stays hidden while its match-break animation is playing")
+	await create_timer(0.38).timeout
+	_check(board.tile_buttons[break_cell].visible, "replacement gem is revealed only after the match-break animation completes")
+	board.game.last_cleared_gems.clear()
+
 	# Movement provenance must animate a gem even when its colour and special
 	# type happen to equal the values previously displayed at the destination.
 	var same_colour_source := 4 * GameState.WIDTH + 2
