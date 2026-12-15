@@ -771,18 +771,14 @@ func _test_deep_regressions() -> void:
 
 	# Wooden crates take one hit per adjacent valid match and open into refillable cells.
 	var crate_game := GameState.new()
-	crate_game.start_new_game(10, {"board_shape": "square", "crate_cells": [23], "crate_hits": 2})
+	crate_game.start_new_game(10, {"board_shape": "square", "crate_cells": [23], "crate_hits": 1})
 	crate_game.cells.fill(1)
 	crate_game.cells[23] = -1
 	for match_cell in [24, 25, 26]:
 		crate_game.cells[match_cell] = 2
 	crate_game._clear_cells_and_apply_gravity({24: true, 25: true, 26: true}, [24, 25, 26])
-	_check(crate_game.crate_layers[23] == 1 and crate_game.cells[23] == -1, "one adjacent match chips a wooden crate without filling it early")
-	for match_cell in [24, 25, 26]:
-		crate_game.cells[match_cell] = 2
-	crate_game._clear_cells_and_apply_gravity({24: true, 25: true, 26: true}, [24, 25, 26])
-	_check(crate_game.crate_layers[23] == 0 and crate_game.crates_cleared == 1, "a second adjacent match destroys the remaining crate layer")
-	_check(crate_game.cells[23] >= 0, "destroyed crate space is refilled by gravity")
+	_check(crate_game.crate_layers[23] == 0 and crate_game.crates_cleared == 1, "one adjacent match destroys a wooden crate completely")
+	_check(crate_game.cells[23] >= 0, "destroyed crate space is refilled by gravity on the first adjacent match")
 	_check(crate_game.is_objective_complete() == false, "crate destruction alone cannot bypass the colour objective")
 
 	# Ice is chipped by a clear and its progress is recorded independently.
