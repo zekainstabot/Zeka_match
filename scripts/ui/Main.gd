@@ -193,37 +193,52 @@ func _start_level(number: int) -> void:
 	current_level = number
 	var config: Dictionary = levels.get_level(number)
 	_clear_layout()
-	layout.add_child(_make_label("ZEKA MATCH", 30))
-	level_label = _make_label("مرحله %s  |  %s حرکت" % [number, config.moves], 17)
-	layout.add_child(level_label)
-	wallet_label = _make_label(_wallet_text(), 15)
-	layout.add_child(wallet_label)
-	objective_label = _make_label(_objective_text(config), 15)
-	layout.add_child(objective_label)
-	var stats := HBoxContainer.new()
-	stats.add_theme_constant_override("separation", 8)
-	layout.add_child(stats)
-	score_label = _make_stat("امتیاز", "۰")
-	moves_label = _make_stat("حرکت", str(config.moves))
-	best_label = _make_stat("رکورد", "۰")
-	stats.add_child(score_label)
-	stats.add_child(moves_label)
-	stats.add_child(best_label)
-	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override("separation", 8)
-	layout.add_child(actions)
-	var hint_button := Button.new()
-	hint_button.text = "راهنمای حرکت"
-	hint_button.custom_minimum_size = Vector2(0, 44)
-	hint_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint_button.pressed.connect(_on_hint_pressed)
-	actions.add_child(hint_button)
-	var shuffle_button := Button.new()
-	shuffle_button.text = "چیدمان دوباره"
-	shuffle_button.custom_minimum_size = Vector2(0, 44)
-	shuffle_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shuffle_button.pressed.connect(_on_shuffle_pressed)
-	actions.add_child(shuffle_button)
+
+	# Bright, toy-like level HUD inspired by the reference layout.
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 7)
+	header.custom_minimum_size = Vector2(0, 94)
+	layout.add_child(header)
+
+	var target_card := _make_hud_card("هدف", "◆ %s" % int(config.get("goal_color_count", 8)), Color("#fff1bd"))
+	target_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(target_card)
+
+	var level_badge := _make_hud_card("ZEKA", "مرحله %s" % number, Color("#ffe28a"))
+	level_badge.custom_minimum_size = Vector2(104, 0)
+	header.add_child(level_badge)
+
+	var moves_card := _make_hud_card("حرکت‌ها", str(config.moves), Color("#fff1bd"))
+	moves_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(moves_card)
+	level_label = moves_card.get_node("Content/Value") as Label
+
+	var objective_strip := PanelContainer.new()
+	objective_strip.custom_minimum_size = Vector2(0, 42)
+	var objective_style := StyleBoxFlat.new()
+	objective_style.bg_color = Color("#164d83")
+	objective_style.border_color = Color("#f6bd35")
+	objective_style.set_border_width_all(2)
+	objective_style.set_corner_radius_all(12)
+	objective_style.set_content_margin_all(7)
+	objective_strip.add_theme_stylebox_override("panel", objective_style)
+	layout.add_child(objective_strip)
+	objective_label = _make_label(_objective_text(config), 14)
+	objective_strip.add_child(objective_label)
+
+	var board_frame := PanelContainer.new()
+	board_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	board_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	board_frame.custom_minimum_size = Vector2(0, 220)
+	var board_style := StyleBoxFlat.new()
+	board_style.bg_color = Color("#174b86")
+	board_style.border_color = Color("#ffca3a")
+	board_style.set_border_width_all(5)
+	board_style.set_corner_radius_all(17)
+	board_style.set_content_margin_all(7)
+	board_frame.add_theme_stylebox_override("panel", board_style)
+	layout.add_child(board_frame)
+
 	board = BoardView.new()
 	board.configure_level(number, config)
 	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -231,11 +246,83 @@ func _start_level(number: int) -> void:
 	board.stats_changed.connect(_on_stats_changed)
 	board.message_changed.connect(_on_message_changed)
 	board.level_finished.connect(_on_level_finished)
-	layout.add_child(board)
-	status_label = _make_label(_mechanic_tip(config), 14)
-	layout.add_child(status_label)
-	layout.add_child(_make_button("صفحه اصلی", _show_home))
+	board_frame.add_child(board)
 
+	status_label = _make_label(_mechanic_tip(config), 13)
+	status_label.custom_minimum_size = Vector2(0, 34)
+	layout.add_child(status_label)
+
+	var action_tray := PanelContainer.new()
+	action_tray.custom_minimum_size = Vector2(0, 72)
+	var tray_style := StyleBoxFlat.new()
+	tray_style.bg_color = Color("#07539a")
+	tray_style.border_color = Color("#f6b92e")
+	tray_style.set_border_width_all(3)
+	tray_style.set_corner_radius_all(24)
+	tray_style.set_content_margin(SIDE_LEFT, 8)
+	tray_style.set_content_margin(SIDE_RIGHT, 8)
+	tray_style.set_content_margin(SIDE_TOP, 6)
+	tray_style.set_content_margin(SIDE_BOTTOM, 6)
+	action_tray.add_theme_stylebox_override("panel", tray_style)
+	layout.add_child(action_tray)
+
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 16)
+	action_tray.add_child(actions)
+	_add_round_action(actions, "؟", "راهنما", _on_hint_pressed)
+	_add_round_action(actions, "⟳", "چیدمان", _on_shuffle_pressed)
+	_add_round_action(actions, "⌂", "خانه", _show_home)
+
+
+func _make_hud_card(caption: String, value: String, paper: Color) -> PanelContainer:
+	var card := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = paper
+	style.border_color = Color("#f4b52d")
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(15)
+	style.set_content_margin_all(5)
+	card.add_theme_stylebox_override("panel", style)
+	var content := VBoxContainer.new()
+	content.name = "Content"
+	content.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.add_theme_constant_override("separation", 1)
+	card.add_child(content)
+	var title := _make_label(caption, 13)
+	title.add_theme_color_override("font_color", Color("#17466f"))
+	content.add_child(title)
+	var number := _make_label(value, 24)
+	number.name = "Value"
+	number.add_theme_color_override("font_color", Color("#153d65"))
+	content.add_child(number)
+	return card
+
+
+func _add_round_action(parent: HBoxContainer, symbol: String, caption: String, callback: Callable) -> void:
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(62, 58)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.text = symbol + "\\n" + caption
+	button.add_theme_font_size_override("font_size", 17)
+	button.add_theme_color_override("font_color", Color("#fff4d0"))
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color("#e88b18")
+	normal.border_color = Color("#ffe16a")
+	normal.set_border_width_all(3)
+	normal.set_corner_radius_all(28)
+	normal.set_content_margin_all(3)
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("#f6ad2c")
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color("#bd6414")
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	button.pressed.connect(callback)
+	parent.add_child(button)
 
 func _make_stat(caption: String, initial_value: String) -> Label:
 	var label := Label.new()
