@@ -47,6 +47,8 @@ var _special_effect_spawn_count: int = 0
 var _special_effect_nodes: Array[Node2D] = []
 var _gravity_ghosts: Array[Control] = []
 var _gravity_hidden_tiles: Array[int] = []
+var _idle_hint_elapsed: float = 0.0
+var _idle_hint_interval: float = 6.0
 
 
 func configure_level(number: int, config: Dictionary) -> void:
@@ -54,6 +56,28 @@ func configure_level(number: int, config: Dictionary) -> void:
 	level_config = config.duplicate(true)
 	target_score = int(config.get("goal", 500))
 	level_moves = int(config.get("moves", 24))
+
+
+func _process(delta: float) -> void:
+	if level_finished_sent or _is_animating or game.moves_left <= 0 or not is_inside_tree():
+		return
+	if selected_index >= 0:
+		return
+	_idle_hint_elapsed += delta
+	if _idle_hint_elapsed >= _idle_hint_interval:
+		_idle_hint_elapsed = 0.0
+		_show_idle_hint()
+
+
+func _show_idle_hint() -> void:
+	if level_finished_sent or _is_animating or selected_index >= 0:
+		return
+	var suggested := game.find_hint_move()
+	if suggested.is_empty():
+		return
+	hint_pair = suggested
+	message_changed.emit("یه حرکت خوب پیدا کردم؛ این دو مهره رو جابه‌جا کن!")
+	_refresh_board()
 
 
 func _ready() -> void:
@@ -105,6 +129,7 @@ func _layout_tiles() -> void:
 
 
 func _on_tile_gui_input(event: InputEvent, index: int) -> void:
+	_idle_hint_elapsed = 0.0
 	if level_finished_sent or game.moves_left <= 0 or _is_animating:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -193,6 +218,7 @@ func _animate_rejected_swap(first: int, second: int) -> void:
 
 
 func _on_tile_pressed(index: int) -> void:
+	_idle_hint_elapsed = 0.0
 	if _suppress_next_pressed:
 		_suppress_next_pressed = false
 		return
@@ -262,6 +288,7 @@ func _on_tile_pressed(index: int) -> void:
 
 
 func show_hint() -> void:
+	_idle_hint_elapsed = 0.0
 	if level_finished_sent or game.moves_left <= 0:
 		return
 	selected_index = -1
@@ -278,6 +305,7 @@ func show_hint() -> void:
 
 
 func shuffle_board() -> void:
+	_idle_hint_elapsed = 0.0
 	if level_finished_sent or game.moves_left <= 0:
 		return
 	selected_index = -1
