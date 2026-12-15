@@ -681,14 +681,14 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 	var crate_hits: Dictionary = {}
 	for index in matched_cells:
 		_hit_chain(index, chain_hits)
-		var row := int(index / WIDTH)
-		var col := index % WIDTH
+		var matched_row := int(index / WIDTH)
+		var matched_col := index % WIDTH
 		for neighbour in [index - WIDTH, index + WIDTH, index - 1, index + 1]:
 			if neighbour < 0 or neighbour >= cells.size() or not is_cell_active(neighbour):
 				continue
-			if (neighbour == index - WIDTH and row == 0) or (neighbour == index + WIDTH and row == HEIGHT - 1):
+			if (neighbour == index - WIDTH and matched_row == 0) or (neighbour == index + WIDTH and matched_row == HEIGHT - 1):
 				continue
-			if (neighbour == index - 1 and col == 0) or (neighbour == index + 1 and col == WIDTH - 1):
+			if (neighbour == index - 1 and matched_col == 0) or (neighbour == index + 1 and matched_col == WIDTH - 1):
 				continue
 			if crate_layers[neighbour] > 0 and not crate_hits.has(neighbour):
 				crate_hits[neighbour] = true
