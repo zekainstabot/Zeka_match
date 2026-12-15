@@ -10,9 +10,14 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android:
     name: Build Android APK and optional Play AAB
+    timeout-minutes: 30
     runs-on: ubuntu-latest
     container:
       image: barichello/godot-ci:4.7.2
@@ -93,7 +98,7 @@ jobs:
       - name: Run headless game tests
         shell: bash
         run: |
-          godot --headless --path . --script res://tests/test_runner.gd
+          timeout 180s godot --headless --path . --script res://tests/test_runner.gd
 
       - name: Import project and install Android Gradle template
         shell: bash
