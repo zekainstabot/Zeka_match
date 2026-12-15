@@ -24,6 +24,8 @@ var crate_layers: Array[int] = []
 var special_types: Array[int] = []
 var chains_cleared: int = 0
 var ice_cleared: int = 0
+var crates_cleared: int = 0
+var crate_target: int = 0
 var chain_target: int = 0
 var ice_target: int = 0
 var score: int = 0
@@ -52,6 +54,8 @@ func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictiona
 	moves_left = maxi(1, starting_moves)
 	chains_cleared = 0
 	ice_cleared = 0
+	crates_cleared = 0
+	crate_target = 0
 	chain_target = 0
 	ice_target = 0
 	active_cells.resize(WIDTH * HEIGHT)
@@ -76,6 +80,7 @@ func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictiona
 		var crate_index := int(cell_index)
 		if crate_index >= 0 and crate_index < crate_layers.size() and active_cells[crate_index]:
 			crate_layers[crate_index] = maxi(1, int(level_config.get("crate_hits", 1)))
+			crate_target += 1
 			cells[crate_index] = -1
 	_load_best_score()
 	_generate_clean_board()
@@ -108,7 +113,7 @@ func is_cell_locked(cell_index: int) -> bool:
 
 func is_objective_complete(_target_score: int = 0) -> bool:
 	var color_goal_met := goal_color >= 0 and goal_color < cleared_by_color.size() and cleared_by_color[goal_color] >= goal_color_count
-	return color_goal_met and chains_cleared >= chain_target and ice_cleared >= ice_target
+	return color_goal_met and chains_cleared >= chain_target and ice_cleared >= ice_target and crates_cleared >= crate_target
 
 
 func _generate_clean_board() -> void:
@@ -687,6 +692,7 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 		crate_layers[crate_index] -= 1
 		if crate_layers[crate_index] <= 0:
 			crate_layers[crate_index] = 0
+			crates_cleared += 1
 			clear_lookup[crate_index] = true
 		var row := int(index / WIDTH)
 		var col := index % WIDTH
