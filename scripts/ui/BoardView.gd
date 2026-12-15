@@ -427,12 +427,14 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			ghost.focus_mode = Control.FOCUS_NONE
 			ghost.disabled = true
 			ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			ghost.set_gem_visual(game.cells[i], TILE_COLORS[game.cells[i]], true, game.special_types[i], game.chain_layers[i], game.ice_layers[i])
 			ghost.text = ""
 			ghost.z_index = 20
+			# GemTile creates its custom painter in _ready(); attach it before
+			# applying the visual so the falling copy is coloured from frame one.
 			# Grid is a manually positioned board; never parent animated Controls
 			# to its layout container or it will reposition them as extra cells.
 			add_child(ghost)
+			ghost.set_gem_visual(game.cells[i], TILE_COLORS[game.cells[i]], true, game.special_types[i], game.chain_layers[i], game.ice_layers[i])
 			var origin_index := int(_gravity_source_by_destination.get(i, -1))
 			if origin_index >= 0 and origin_index < tile_buttons.size():
 				ghost.global_position = tile_buttons[origin_index].global_position
