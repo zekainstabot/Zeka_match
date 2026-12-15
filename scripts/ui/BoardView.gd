@@ -577,22 +577,33 @@ func _finish_board_animation() -> void:
 
 
 func _run_resolution_sequence(swap_pair: Array[int] = []) -> void:
-	# Keep input locked for the entire visual turn. Logical resolution is already
-	# calculated by GameState, but its visual phases are deliberately serialized.
+	# Keep input locked for the full turn. Each cascade is now resolved only
+	# after the previous wave's clear and gravity animations have completed.
 	_is_animating = true
-	resolution_phase_changed.emit("special_effects")
-	_play_special_activation_effects()
-	if not game.last_special_activations.is_empty():
-		await get_tree().create_timer(0.58).timeout
+	var wave_index := 0
+	while not game.last_cleared_gems.is_empty():
+		resolution_phase_changed.emit("special_effects")
+		_play_special_activation_effects()
+		if not game.last_special_activations.is_empty():
+			await get_tree().create_timer(0.58).timeout
 
-	resolution_phase_changed.emit("clear_effects")
-	await _play_match_break_effects()
+		resolution_phase_changed.emit("clear_effects")
+		await _play_match_break_effects()
 
-	resolution_phase_changed.emit("gravity")
-	_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
-	_refresh_board(true, swap_pair)
-	while _is_animating:
-		await get_tree().process_frame
+		resolution_phase_changed.emit("gravity")
+		_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
+		if wave_index == 0:
+			_refresh_board(true, swap_pair)
+		else:
+			_refresh_board(true)
+		while _is_animating:
+			await get_tree().process_frame
+
+		wave_index += 1
+		# Only now inspect the settled board for the next automatic match.
+		# This ensures every fall/refill is visible before a cascade is removed.
+		if not game.resolve_next_cascade():
+			break
 
 	resolution_phase_changed.emit("ready")
 	if game.is_objective_complete(target_score):
