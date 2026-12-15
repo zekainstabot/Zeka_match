@@ -424,17 +424,18 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			var ghost := GemTile.new()
 			ghost.custom_minimum_size = Vector2.ZERO
 			ghost.size = destination_tile.size
-			ghost.position = destination_tile.position
 			ghost.focus_mode = Control.FOCUS_NONE
 			ghost.disabled = true
 			ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			ghost.set_gem_visual(game.cells[i], TILE_COLORS[game.cells[i]], true, game.special_types[i], game.chain_layers[i], game.ice_layers[i])
 			ghost.text = ""
 			ghost.z_index = 20
-			grid.add_child(ghost)
+			# Grid is a manually positioned board; never parent animated Controls
+			# to its layout container or it will reposition them as extra cells.
+			add_child(ghost)
 			var origin_index := int(_gravity_source_by_destination.get(i, -1))
 			if origin_index >= 0 and origin_index < tile_buttons.size():
-				ghost.position = tile_buttons[origin_index].position
+				ghost.global_position = tile_buttons[origin_index].global_position
 				if not _gravity_hidden_tiles.has(origin_index):
 					tile_buttons[origin_index].modulate = Color(1, 1, 1, 0)
 					_gravity_hidden_tiles.append(origin_index)
@@ -444,14 +445,14 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 				var segment_top := row
 				while segment_top > 0 and game.is_cell_active((segment_top - 1) * GameState.WIDTH + col):
 					segment_top -= 1
-				ghost.position = tile_buttons[segment_top * GameState.WIDTH + col].position - Vector2(0.0, destination_tile.size.y * 1.15)
+				ghost.global_position = tile_buttons[segment_top * GameState.WIDTH + col].global_position - Vector2(0.0, destination_tile.size.y * 1.15)
 			destination_tile.modulate = Color(1, 1, 1, 0)
 			_gravity_hidden_tiles.append(i)
 			_gravity_ghosts.append(ghost)
 			var row_delay := float(int(i / GameState.WIDTH)) * 0.008
-			var distance := absf(destination_tile.position.y - ghost.position.y)
+			var distance := absf(destination_tile.global_position.y - ghost.global_position.y)
 			var duration := clampf(0.20 + distance / maxf(1.0, destination_tile.size.y) * 0.045, 0.22, 0.52)
-			tween.tween_property(ghost, "position", destination_tile.position, duration).set_delay(row_delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tween.tween_property(ghost, "global_position", destination_tile.global_position, duration).set_delay(row_delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			animated_count += 1
 		_previous_cells.clear()
 		_previous_specials.clear()
@@ -464,63 +465,6 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			tween.kill()
 			_finish_board_animation()
 
-	if animated:
-		var tween := create_tween().set_parallel(true)
-		var animated_count := 0
-		for i in range(tile_buttons.size()):
-			if not game.is_cell_active(i):
-				continue
-			# Animate only when the gem itself changed position/type. Changes to
-			# chain or ice overlays must never make an otherwise stationary gem move.
-			# Cell values alone do not identify a gem: two different gems can
-			# share the same colour and booster type. Gravity provenance is the
-			# authoritative signal that a gem physically moved into this cell.
-			var changed: bool = _gravity_source_by_destination.has(i) or _spawned_cell_lookup.has(i) or (
-				_previous_cells.size() == tile_buttons.size() and (
-					_previous_cells[i] != game.cells[i]
-					or _previous_specials[i] != game.special_types[i]
-				)
-			)
-			if not _animate_all_tiles and not changed:
-				continue
-			var tile: Button = tile_buttons[i]
-			var destination: Vector2 = tile.position
-			# Keep every gem fully opaque; fading the whole board looked like a screen flash.
-			# Only changed gems fall in from just above their destination.
-			tile.modulate = Color.WHITE
-			tile.scale = Vector2.ONE
-			var row: int = int(i / GameState.WIDTH)
-			var column: int = i % GameState.WIDTH
-			var delay: float = float(column) * 0.025 + float(row) * 0.004
-			var duration: float = 0.30 if swap_pair.has(i) else 0.34
-			if swap_pair.has(i):
-				var other_index: int = swap_pair[1] if i == swap_pair[0] else swap_pair[0]
-				tile.position = tile_buttons[other_index].position
-			elif _gravity_source_by_destination.has(i):
-				var source_index := int(_gravity_source_by_destination[i])
-				tile.position = tile_buttons[source_index].position
-			elif _spawned_cell_lookup.has(i):
-				var row_for_spawn := int(i / GameState.WIDTH)
-				var col_for_spawn := i % GameState.WIDTH
-				var segment_top := row_for_spawn
-				while segment_top > 0 and game.is_cell_active((segment_top - 1) * GameState.WIDTH + col_for_spawn):
-					segment_top -= 1
-				var spawn_origin := tile_buttons[segment_top * GameState.WIDTH + col_for_spawn].position
-				tile.position = spawn_origin + Vector2(0.0, -tile.size.y * 1.05)
-			else:
-				tile.position = destination + Vector2(0.0, -tile.size.y * 0.85)
-			tween.tween_property(tile, "position", destination, duration).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			animated_count += 1
-		_previous_cells.clear()
-		_previous_specials.clear()
-		_previous_chains.clear()
-		_previous_ice.clear()
-		_animate_all_tiles = false
-		if animated_count > 0:
-			tween.finished.connect(_finish_board_animation)
-		else:
-			tween.kill()
-			_finish_board_animation()
 
 
 func _clear_gravity_ghosts() -> void:
