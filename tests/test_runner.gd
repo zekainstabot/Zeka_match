@@ -609,7 +609,10 @@ func _test_advanced_invariants() -> void:
 		var board_values_valid := true
 		for cell_index in range(stage.cells.size()):
 			if stage.is_cell_active(cell_index):
-				if stage.cells[cell_index] < 0 or stage.cells[cell_index] >= GameState.KIND_COUNT:
+				if stage.crate_layers[cell_index] > 0:
+					if stage.cells[cell_index] != -1:
+						board_values_valid = false
+				elif stage.cells[cell_index] < 0 or stage.cells[cell_index] >= GameState.KIND_COUNT:
 					board_values_valid = false
 			elif stage.cells[cell_index] != -1 or stage.special_types[cell_index] != GameState.SPECIAL_NONE:
 				board_values_valid = false
