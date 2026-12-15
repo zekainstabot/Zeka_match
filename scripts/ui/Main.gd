@@ -211,7 +211,7 @@ func _start_level(number: int) -> void:
 	var moves_card := _make_hud_card("حرکت‌ها", str(config.moves), Color("#fff1bd"))
 	moves_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(moves_card)
-	level_label = moves_card.get_node("Content/Value") as Label
+	moves_label = moves_card.get_node("Content/Value") as Label
 
 	var objective_strip := PanelContainer.new()
 	objective_strip.custom_minimum_size = Vector2(0, 42)
@@ -223,8 +223,15 @@ func _start_level(number: int) -> void:
 	objective_style.set_content_margin_all(7)
 	objective_strip.add_theme_stylebox_override("panel", objective_style)
 	layout.add_child(objective_strip)
-	objective_label = _make_label(_objective_text(config), 14)
-	objective_strip.add_child(objective_label)
+	var objective_row := HBoxContainer.new()
+	objective_row.add_theme_constant_override("separation", 6)
+	objective_strip.add_child(objective_row)
+	objective_label = _make_label(_objective_text(config), 13)
+	objective_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	objective_row.add_child(objective_label)
+	score_label = _make_label("امتیاز: ۰", 13)
+	score_label.custom_minimum_size = Vector2(90, 0)
+	objective_row.add_child(score_label)
 
 	var board_frame := PanelContainer.new()
 	board_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -303,7 +310,7 @@ func _add_round_action(parent: HBoxContainer, symbol: String, caption: String, c
 	var button := Button.new()
 	button.custom_minimum_size = Vector2(62, 58)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.text = symbol + "\\n" + caption
+	button.text = symbol + "\n" + caption
 	button.add_theme_font_size_override("font_size", 17)
 	button.add_theme_color_override("font_color", Color("#fff4d0"))
 	button.add_theme_color_override("font_hover_color", Color.WHITE)
@@ -344,11 +351,14 @@ func _make_stat(caption: String, initial_value: String) -> Label:
 
 
 func _on_stats_changed(score: int, moves_left: int, best_score: int, chains_cleared: int, ice_cleared: int) -> void:
-	score_label.text = "امتیاز\n%s" % score
-	moves_label.text = "حرکت\n%s" % moves_left
-	best_label.text = "رکورد\n%s" % best_score
-	objective_label.text = _objective_text(levels.get_level(current_level), chains_cleared, ice_cleared)
-
+	if is_instance_valid(score_label):
+		score_label.text = "امتیاز: %s" % score
+	if is_instance_valid(moves_label):
+		moves_label.text = str(moves_left)
+	if is_instance_valid(best_label):
+		best_label.text = "رکورد\n%s" % best_score
+	if is_instance_valid(objective_label):
+		objective_label.text = _objective_text(levels.get_level(current_level), chains_cleared, ice_cleared)
 
 func _on_message_changed(message: String) -> void:
 	if is_instance_valid(status_label):
