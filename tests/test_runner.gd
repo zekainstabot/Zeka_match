@@ -446,7 +446,7 @@ func _test_board_view() -> void:
 	for special_type in special_animation_types:
 		board.game.last_special_activations.clear()
 		board.game.last_special_activations.append({"cell": 24, "type": special_type, "target": 31})
-		board.game.last_special_clear_cells = [17, 24, 31, 38]
+		board.game.last_special_clear_cells.assign([17, 24, 31, 38])
 		board._capture_board_state()
 		var effects_before: int = board._special_effect_spawn_count
 		board._play_special_activation_effects()
@@ -470,7 +470,7 @@ func _test_board_view() -> void:
 	board.game.last_special_activations = [
 		{"cell": 24, "type": GameState.SPECIAL_ROCKET_H}
 	]
-	board.game.last_special_clear_cells = [21, 22, 23, 24, 25, 26, 27]
+	board.game.last_special_clear_cells.assign([21, 22, 23, 24, 25, 26, 27])
 	board.game.last_cleared_gems = [
 		{"cell": 24, "kind": 2, "special": GameState.SPECIAL_NONE, "cascade": 0}
 	]
