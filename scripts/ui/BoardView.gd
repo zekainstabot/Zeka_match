@@ -49,6 +49,7 @@ var _gravity_ghosts: Array[Control] = []
 var _gravity_hidden_tiles: Array[int] = []
 var _idle_hint_elapsed: float = 0.0
 var _idle_hint_interval: float = 6.0
+var _break_hidden_tiles: Array[int] = []
 
 
 func configure_level(number: int, config: Dictionary) -> void:
@@ -620,6 +621,14 @@ func _play_match_break_effects() -> void:
 		# Let the complete break animation finish before revealing the next wave
 		# or allowing the gravity phase to begin.
 		await get_tree().create_timer(0.40).timeout
+		_restore_break_hidden_tiles()
+
+
+func _restore_break_hidden_tiles() -> void:
+	for cell in _break_hidden_tiles:
+		if cell >= 0 and cell < tile_buttons.size() and is_instance_valid(tile_buttons[cell]):
+			tile_buttons[cell].visible = true
+	_break_hidden_tiles.clear()
 
 
 func _play_cascade_break_effects(cascade_index: int) -> void:
@@ -636,14 +645,12 @@ func _play_cascade_break_effects(cascade_index: int) -> void:
 		# The resolved board may already contain a replacement gem in this
 		# cell. Hide that replacement briefly so a same-colour refill cannot
 		# visually merge with the shattered gem and look like it never cleared.
-		var was_visible := source_tile.visible
+		# Track hidden cells centrally for the whole cascade beat. Per-cell
+		# reveal tweens can capture "false" when the same cell is hit twice,
+		# leaving a real gem permanently invisible after overlapping effects.
 		source_tile.visible = false
-		var reveal_tween := create_tween()
-		reveal_tween.tween_interval(0.38)
-		reveal_tween.tween_callback(func() -> void:
-			if is_instance_valid(source_tile):
-				source_tile.visible = was_visible
-		)
+		if not _break_hidden_tiles.has(cell):
+			_break_hidden_tiles.append(cell)
 		var cell_size := minf(source_tile.size.x, source_tile.size.y)
 		var gem_radius := cell_size * 0.34
 
