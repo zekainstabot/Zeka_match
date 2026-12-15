@@ -358,7 +358,7 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			tile.disabled = disabled_now
 		var visual_key := "inactive"
 		if active:
-			visual_key = "%s|%s|%s|%s|%s|%s" % [
+			visual_key = "%s|%s|%s|%s|%s|%s|%s" % [
 				game.cells[i], game.special_types[i], game.chain_layers[i],
 				game.ice_layers[i], game.crate_layers[i], int(i == selected_index), int(hint_pair.has(i))
 			]
