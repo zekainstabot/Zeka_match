@@ -413,6 +413,12 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 		_tile_visual_cache.fill("")
 	for i in range(tile_buttons.size()):
 		var tile: Button = tile_buttons[i]
+		# A previous swap/break/fall animation may have left a tile visually hidden.
+		# Restore the base Control state before the visual-cache early return; otherwise
+		# an unchanged gem can remain invisible even though its logical cell is valid.
+		if not _gravity_hidden_tiles.has(i):
+			tile.visible = true
+			tile.modulate = Color.WHITE
 		var active: bool = game.is_cell_active(i)
 		var disabled_now: bool = not active
 		if tile.disabled != disabled_now:
@@ -555,7 +561,11 @@ func _finish_board_animation() -> void:
 	_clear_gravity_ghosts()
 	_is_animating = false
 	for i in range(tile_buttons.size()):
-		tile_buttons[i].disabled = not game.is_cell_active(i) or game.cells[i] < 0
+		var tile: Button = tile_buttons[i]
+		# Final safety net: no completed animation may leave a real tile hidden.
+		tile.visible = true
+		tile.modulate = Color.WHITE
+		tile.disabled = not game.is_cell_active(i) or game.cells[i] < 0
 
 
 func _run_resolution_sequence(swap_pair: Array[int] = []) -> void:
