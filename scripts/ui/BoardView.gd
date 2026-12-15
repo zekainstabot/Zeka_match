@@ -226,8 +226,12 @@ func _attempt_animated_swap(first: int, second: int) -> void:
 		message_changed.emit("ترکیب موفق! زنجیر و یخ پاک‌شده: %s / %s" % [game.chains_cleared, game.ice_cleared])
 		_emit_stats()
 		_animate_all_tiles = game.shuffle_count > _previous_shuffle_count
-		first_tile.modulate = Color.WHITE
-		second_tile.modulate = Color.WHITE
+		# Keep the original cell controls hidden after the ghost swap.
+		# GameState has already swapped/resolved the gems, but these controls
+		# still contain the pre-swap visuals until the gravity refresh.
+		# _refresh_board() restores them with the resolved board state.
+		first_tile.modulate = Color(1, 1, 1, 0)
+		second_tile.modulate = Color(1, 1, 1, 0)
 		first_ghost.queue_free()
 		second_ghost.queue_free()
 		_run_resolution_sequence(_pending_swap)
