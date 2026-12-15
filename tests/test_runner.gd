@@ -467,9 +467,9 @@ func _test_board_view() -> void:
 		phase_order.append(phase)
 		input_lock_samples.append(board._is_animating)
 	board.resolution_phase_changed.connect(phase_callback)
-	board.game.last_special_activations = [
+	board.game.last_special_activations.assign([
 		{"cell": 24, "type": GameState.SPECIAL_ROCKET_H}
-	]
+	])
 	board.game.last_special_clear_cells.assign([21, 22, 23, 24, 25, 26, 27])
 	board.game.last_cleared_gems = [
 		{"cell": 24, "kind": 2, "special": GameState.SPECIAL_NONE, "cascade": 0}
