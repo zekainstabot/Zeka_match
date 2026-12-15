@@ -90,7 +90,7 @@ func _build_levels() -> void:
 					config["lesson"] = "مرور ترکیبی زنجیر و یخ"
 				if rank >= 3:
 					config["crate_cells"] = [42, 43, 44, 45, 46, 47, 48].slice(0, mini(7, 2 + int(rank / 3)))
-					config["crate_hits"] = 1 if rank < 8 else 2
+					config["crate_hits"] = 1
 					config["crate_target"] = config["crate_cells"].size()
 					config["mechanic"] = "chain_ice_crates"
 					if rank == 3:
