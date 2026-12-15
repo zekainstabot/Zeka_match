@@ -759,48 +759,81 @@ func _spawn_special_projectile(start: Vector2, finish: Vector2, effect_color: Co
 	var projectile := Node2D.new()
 	projectile.position = start
 	projectile.z_index = 50
+	var travel := finish - start
+	var direction := travel.normalized() if travel.length() > 0.1 else Vector2.RIGHT
+	projectile.rotation = direction.angle()
 	grid.add_child(projectile)
+
+	# A bright core, soft halo and tapered streak make every special feel like
+	# an actual moving power-up instead of a floating text symbol.
+	var trail := Line2D.new()
+	trail.points = PackedVector2Array([Vector2(-42.0, 0.0), Vector2(-25.0, 0.0), Vector2(-10.0, 0.0)])
+	trail.width = 9.0
+	trail.default_color = effect_color.lightened(0.25)
+	trail.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	trail.end_cap_mode = Line2D.LINE_CAP_ROUND
+	projectile.add_child(trail)
+	var halo := Polygon2D.new()
+	var halo_points := PackedVector2Array()
+	for point_index in range(25):
+		var angle := TAU * float(point_index) / 24.0
+		halo_points.append(Vector2(cos(angle), sin(angle)) * 17.0)
+	halo.polygon = halo_points
+	halo.color = Color(effect_color.r, effect_color.g, effect_color.b, 0.28)
+	projectile.add_child(halo)
 	var icon := Label.new()
 	icon.text = glyph
-	icon.position = Vector2(-24.0, -24.0)
-	icon.size = Vector2(48.0, 48.0)
+	icon.position = Vector2(-25.0, -27.0)
+	icon.size = Vector2(50.0, 54.0)
 	icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	icon.add_theme_font_size_override("font_size", 34)
-	icon.add_theme_color_override("font_color", effect_color.lightened(0.35))
-	icon.add_theme_color_override("font_outline_color", Color("#263047"))
-	icon.add_theme_constant_override("outline_size", 5)
+	icon.add_theme_font_size_override("font_size", 39)
+	icon.add_theme_color_override("font_color", Color.WHITE)
+	icon.add_theme_color_override("font_outline_color", effect_color.darkened(0.45))
+	icon.add_theme_constant_override("outline_size", 6)
 	projectile.add_child(icon)
 	_special_effect_nodes.append(projectile)
 	_special_effect_spawn_count += 1
+
 	var tween := create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(projectile, "position", finish, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_property(projectile, "rotation", TAU * 0.75, duration)
-	tween.tween_property(projectile, "scale", Vector2(0.45, 0.45), duration)
-	tween.tween_property(projectile, "modulate:a", 0.0, duration)
-	tween.chain().tween_callback(_release_special_effect.bind(projectile))
+	tween.tween_property(projectile, "scale", Vector2(1.22, 1.22), 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(projectile, "position", finish, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tween.parallel().tween_property(projectile, "rotation", direction.angle() + TAU * 1.25, duration)
+	tween.parallel().tween_property(projectile, "scale", Vector2(0.62, 0.62), duration).set_delay(duration * 0.72)
+	tween.parallel().tween_property(projectile, "modulate:a", 0.0, duration * 0.24).set_delay(duration * 0.76)
+	tween.chain().tween_callback(_finish_special_projectile.bind(projectile, finish, effect_color))
 	return projectile
 
 
+func _finish_special_projectile(projectile: Node2D, impact: Vector2, effect_color: Color) -> void:
+	_spawn_special_blast(impact, effect_color)
+	_release_special_effect(projectile)
+
+
 func _spawn_special_blast(center: Vector2, effect_color: Color) -> Node2D:
-	var blast := Line2D.new()
-	var points := PackedVector2Array()
-	for point_index in range(33):
-		var angle := TAU * float(point_index) / 32.0
-		points.append(Vector2(cos(angle), sin(angle)) * 18.0)
-	blast.points = points
+	var blast := Node2D.new()
 	blast.position = center
-	blast.width = 7.0
-	blast.default_color = effect_color.lightened(0.35)
 	blast.z_index = 51
 	grid.add_child(blast)
+	for ring_index in range(3):
+		var ring := Line2D.new()
+		var points := PackedVector2Array()
+		var radius := 10.0 + float(ring_index) * 8.0
+		for point_index in range(33):
+			var angle := TAU * float(point_index) / 32.0
+			points.append(Vector2(cos(angle), sin(angle)) * radius)
+		ring.points = points
+		ring.width = 6.0 - float(ring_index) * 1.3
+		ring.default_color = effect_color.lightened(0.35 - float(ring_index) * 0.08)
+		ring.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		ring.end_cap_mode = Line2D.LINE_CAP_ROUND
+		blast.add_child(ring)
 	_special_effect_nodes.append(blast)
 	_special_effect_spawn_count += 1
 	var tween := create_tween()
 	tween.set_parallel(true)
-	tween.tween_property(blast, "scale", Vector2(4.0, 4.0), 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_property(blast, "modulate:a", 0.0, 0.42)
+	tween.tween_property(blast, "scale", Vector2(3.2, 3.2), 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(blast, "modulate:a", 0.0, 0.34)
 	tween.chain().tween_callback(_release_special_effect.bind(blast))
 	return blast
 
@@ -905,17 +938,26 @@ func _play_special_activation_effects() -> void:
 
 
 func _add_special_flash(at: Vector2, dimensions: Vector2, flash_color: Color, is_source: bool) -> void:
-	var flash := ColorRect.new()
-	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	flash.position = at + dimensions * (0.08 if is_source else 0.16)
-	flash.size = dimensions * (0.84 if is_source else 0.68)
-	flash.color = flash_color
-	flash.color.a = 0.72 if is_source else 0.48
-	flash.z_index = 20
-	grid.add_child(flash)
+	var pulse := Node2D.new()
+	pulse.position = at + dimensions * 0.5
+	pulse.z_index = 24
+	grid.add_child(pulse)
+	var ring_count := 3 if is_source else 1
+	for ring_index in range(ring_count):
+		var ring := Line2D.new()
+		var points := PackedVector2Array()
+		var radius := minf(dimensions.x, dimensions.y) * (0.18 + float(ring_index) * 0.10)
+		for point_index in range(33):
+			var angle := TAU * float(point_index) / 32.0
+			points.append(Vector2(cos(angle), sin(angle)) * radius)
+		ring.points = points
+		ring.width = maxf(2.0, dimensions.x * (0.045 if is_source else 0.035))
+		ring.default_color = flash_color.lightened(0.28 if ring_index == 0 else 0.08)
+		ring.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		ring.end_cap_mode = Line2D.LINE_CAP_ROUND
+		pulse.add_child(ring)
 	var tween := create_tween()
 	tween.set_parallel(true)
-	tween.tween_property(flash, "modulate:a", 0.0, 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	if is_source:
-		tween.tween_property(flash, "scale", Vector2(1.35, 1.35), 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.chain().tween_callback(flash.queue_free)
+	tween.tween_property(pulse, "scale", Vector2(2.15, 2.15) if is_source else Vector2(1.65, 1.65), 0.36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(pulse, "modulate:a", 0.0, 0.36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.chain().tween_callback(pulse.queue_free)
