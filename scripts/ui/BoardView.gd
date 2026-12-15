@@ -360,7 +360,7 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 		if active:
 			visual_key = "%s|%s|%s|%s|%s|%s" % [
 				game.cells[i], game.special_types[i], game.chain_layers[i],
-				game.ice_layers[i], int(i == selected_index), int(hint_pair.has(i))
+				game.ice_layers[i], game.crate_layers[i], int(i == selected_index), int(hint_pair.has(i))
 			]
 		if _tile_visual_cache[i] == visual_key:
 			continue
@@ -368,6 +368,16 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 		_tile_visual_update_count += 1
 		if not active or game.cells[i] < 0:
 			tile.text = ""
+			if active and game.crate_layers[i] > 0:
+				tile.set_gem_visual(0, Color.TRANSPARENT, false, 0, 0, 0, game.crate_layers[i])
+				tile.disabled = true
+				var crate_style := StyleBoxFlat.new()
+				crate_style.bg_color = Color("#d28a3c")
+				crate_style.set_corner_radius_all(8)
+				tile.add_theme_stylebox_override("normal", crate_style)
+				tile.add_theme_stylebox_override("hover", crate_style)
+				tile.add_theme_stylebox_override("pressed", crate_style)
+				continue
 			tile.set_gem_visual(0, Color.TRANSPARENT, false)
 			var empty_style := StyleBoxFlat.new()
 			empty_style.bg_color = Color(0, 0, 0, 0)
