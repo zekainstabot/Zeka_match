@@ -367,6 +367,9 @@ func _capture_board_state() -> void:
 
 
 func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
+	# Cleared cells stay hidden throughout the break effect. Reveal their
+	# replacement gems only when the gravity/refill phase is ready to begin.
+	_break_hidden_tiles.clear()
 	# Only animate a visual cross-swap when both original gems actually survive
 	# at the opposite cells. After a match, one swapped gem is removed and the
 	# other may fall; crossing the final visuals makes the survivor look recoloured.
@@ -621,14 +624,6 @@ func _play_match_break_effects() -> void:
 		# Let the complete break animation finish before revealing the next wave
 		# or allowing the gravity phase to begin.
 		await get_tree().create_timer(0.40).timeout
-		_restore_break_hidden_tiles()
-
-
-func _restore_break_hidden_tiles() -> void:
-	for cell in _break_hidden_tiles:
-		if cell >= 0 and cell < tile_buttons.size() and is_instance_valid(tile_buttons[cell]):
-			tile_buttons[cell].visible = true
-	_break_hidden_tiles.clear()
 
 
 func _play_cascade_break_effects(cascade_index: int) -> void:
