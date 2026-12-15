@@ -406,11 +406,18 @@ func _on_level_finished(won: bool, final_score: int) -> void:
 
 
 func _show_finish_banner(won: bool) -> void:
+	# A CanvasLayer is required here: ordinary Control z-order can place this
+	# banner underneath the board's nested gem controls on some layouts.
+	var finish_layer := CanvasLayer.new()
+	finish_layer.name = "LevelFinishCanvasLayer"
+	finish_layer.layer = 100
+	add_child(finish_layer)
+
 	var overlay := Control.new()
 	overlay.name = "LevelFinishOverlay"
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(overlay)
+	finish_layer.add_child(overlay)
 
 	var shade := ColorRect.new()
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -451,7 +458,7 @@ func _show_finish_banner(won: bool) -> void:
 	fade.tween_property(banner, "modulate:a", 0.0, 0.3)
 	fade.tween_property(shade, "color:a", 0.0, 0.3)
 	await fade.finished
-	overlay.queue_free()
+	finish_layer.queue_free()
 
 
 func _show_level_result(won: bool, final_score: int, reward: Dictionary) -> void:
