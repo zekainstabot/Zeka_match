@@ -20,6 +20,7 @@ var cells: Array[int] = []
 var active_cells: Array[bool] = []
 var chain_layers: Array[int] = []
 var ice_layers: Array[int] = []
+var crate_layers: Array[int] = []
 var special_types: Array[int] = []
 var chains_cleared: int = 0
 var ice_cleared: int = 0
@@ -71,6 +72,11 @@ func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictiona
 		if int(cell_index) >= 0 and int(cell_index) < ice_layers.size() and active_cells[int(cell_index)]:
 			ice_layers[int(cell_index)] = 1
 			ice_target += 1
+	for cell_index in level_config.get("crate_cells", []):
+		var crate_index := int(cell_index)
+		if crate_index >= 0 and crate_index < crate_layers.size() and active_cells[crate_index]:
+			crate_layers[crate_index] = maxi(1, int(level_config.get("crate_hits", 1)))
+			cells[crate_index] = -1
 	_load_best_score()
 	_generate_clean_board()
 
@@ -662,8 +668,26 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 			if is_cell_active(effect_cell) and not last_special_clear_cells.has(effect_cell):
 				last_special_clear_cells.append(effect_cell)
 	var chain_hits: Dictionary = {}
+	var crate_hits: Dictionary = {}
 	for index in matched_cells:
 		_hit_chain(index, chain_hits)
+		var row := int(index / WIDTH)
+		var col := index % WIDTH
+		for neighbour in [index - WIDTH, index + WIDTH, index - 1, index + 1]:
+			if neighbour < 0 or neighbour >= cells.size() or not is_cell_active(neighbour):
+				continue
+			if (neighbour == index - WIDTH and row == 0) or (neighbour == index + WIDTH and row == HEIGHT - 1):
+				continue
+			if (neighbour == index - 1 and col == 0) or (neighbour == index + 1 and col == WIDTH - 1):
+				continue
+			if crate_layers[neighbour] > 0 and not crate_hits.has(neighbour):
+				crate_hits[neighbour] = true
+	for crate_key in crate_hits.keys():
+		var crate_index := int(crate_key)
+		crate_layers[crate_index] -= 1
+		if crate_layers[crate_index] <= 0:
+			crate_layers[crate_index] = 0
+			clear_lookup[crate_index] = true
 		var row := int(index / WIDTH)
 		var col := index % WIDTH
 		if row > 0:
