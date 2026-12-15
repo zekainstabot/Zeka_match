@@ -65,8 +65,10 @@ func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictiona
 			active_cells[row * WIDTH + col] = _shape_cell_is_active(str(level_config.get("board_shape", "square")), row, col)
 	chain_layers.resize(WIDTH * HEIGHT)
 	ice_layers.resize(WIDTH * HEIGHT)
+	crate_layers.resize(WIDTH * HEIGHT)
 	chain_layers.fill(0)
 	ice_layers.fill(0)
+	crate_layers.fill(0)
 	special_types.resize(WIDTH * HEIGHT)
 	special_types.fill(SPECIAL_NONE)
 	for cell_index in level_config.get("chain_cells", []):
