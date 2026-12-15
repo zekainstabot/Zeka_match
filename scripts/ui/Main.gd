@@ -18,10 +18,32 @@ var current_level: int = 1
 
 func _ready() -> void:
 	levels = LevelManager.new()
-	var background := ColorRect.new()
-	background.color = Color("#10152d")
+	var sky_gradient := Gradient.new()
+	sky_gradient.colors = PackedColorArray([Color("#63cce2"), Color("#2486c5"), Color("#1760a2")])
+	var sky_texture := GradientTexture2D.new()
+	sky_texture.gradient = sky_gradient
+	sky_texture.fill_from = Vector2(0, 0)
+	sky_texture.fill_to = Vector2(0, 1)
+	var background := TextureRect.new()
+	background.texture = sky_texture
+	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	background.stretch_mode = TextureRect.STRETCH_SCALE
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
+	var grass := ColorRect.new()
+	grass.color = Color("#579d3b")
+	grass.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	grass.anchor_top = 0.84
+	grass.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(grass)
+	var garden_path := ColorRect.new()
+	garden_path.color = Color("#c9b99a")
+	garden_path.anchor_left = 0.43
+	garden_path.anchor_right = 0.57
+	garden_path.anchor_top = 0.84
+	garden_path.anchor_bottom = 1.0
+	garden_path.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(garden_path)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 20)
