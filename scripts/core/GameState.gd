@@ -84,6 +84,11 @@ func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictiona
 			cells[crate_index] = -1
 	_load_best_score()
 	_generate_clean_board()
+	# The clean-board generator fills active cells; restore configured crate blockers afterwards.
+	for crate_index in range(crate_layers.size()):
+		if crate_layers[crate_index] > 0:
+			cells[crate_index] = -1
+			special_types[crate_index] = SPECIAL_NONE
 
 
 
