@@ -673,11 +673,9 @@ func _play_match_break_effects() -> void:
 		# Let the complete break animation finish before revealing the next wave
 		# or allowing the gravity phase to begin.
 		await get_tree().create_timer(0.40).timeout
-	# The replacement gems become visible only after the complete break beat.
-	for cell in _break_hidden_tiles:
-		if cell >= 0 and cell < tile_buttons.size():
-			tile_buttons[cell].visible = true
-	_break_hidden_tiles.clear()
+	# Keep replacement tiles hidden after the break beat. _refresh_board()
+	# restores them in the same frame that it creates falling ghosts, avoiding
+	# a one-frame flash of the final board before gravity starts.
 
 
 func _play_cascade_break_effects(cascade_index: int) -> void:
