@@ -937,6 +937,30 @@ func _special_targets(source: int, maximum: int = 3) -> Array[int]:
 	return targets
 
 
+func _special_line_endpoints(source: int, horizontal: bool) -> Array[Vector2]:
+	var endpoints: Array[Vector2] = []
+	if source < 0 or source >= tile_buttons.size():
+		return endpoints
+	var source_row := int(source / GameState.WIDTH)
+	var source_col := source % GameState.WIDTH
+	var line_cells: Array[int] = []
+	if horizontal:
+		for col in range(GameState.WIDTH):
+			var cell := source_row * GameState.WIDTH + col
+			if game.is_cell_active(cell):
+				line_cells.append(cell)
+	else:
+		for row in range(GameState.HEIGHT):
+			var cell := row * GameState.WIDTH + source_col
+			if game.is_cell_active(cell):
+				line_cells.append(cell)
+	if line_cells.size() < 2:
+		return endpoints
+	endpoints.append(_special_cell_center(line_cells[0]))
+	endpoints.append(_special_cell_center(line_cells[line_cells.size() - 1]))
+	return endpoints
+
+
 func _play_special_activation_effects() -> void:
 	if game.last_special_activations.is_empty():
 		return
@@ -955,18 +979,17 @@ func _play_special_activation_effects() -> void:
 			GameState.SPECIAL_ROCKET_H:
 				effect_color = Color("#ff765f")
 				description = "موشک افقی؛ پاک‌سازی یک ردیف"
-				var row_start := _special_cell_center(int(source / GameState.WIDTH) * GameState.WIDTH)
-				var row_end := _special_cell_center(int(source / GameState.WIDTH) * GameState.WIDTH + GameState.WIDTH - 1)
-				_spawn_special_projectile(row_start, row_end, effect_color, "➤", 0.42)
-				_spawn_special_projectile(row_end, row_start, effect_color, "➤", 0.42)
+				var horizontal_ends := _special_line_endpoints(source, true)
+				if horizontal_ends.size() == 2:
+					_spawn_special_projectile(horizontal_ends[0], horizontal_ends[1], effect_color, "➤", 0.42)
+					_spawn_special_projectile(horizontal_ends[1], horizontal_ends[0], effect_color, "➤", 0.42)
 			GameState.SPECIAL_ROCKET_V:
 				effect_color = Color("#62d9ff")
 				description = "موشک عمودی؛ پاک‌سازی یک ستون"
-				var col_index := source % GameState.WIDTH
-				var column_start := _special_cell_center(col_index)
-				var column_end := _special_cell_center((GameState.HEIGHT - 1) * GameState.WIDTH + col_index)
-				_spawn_special_projectile(column_start, column_end, effect_color, "⬇", 0.46)
-				_spawn_special_projectile(column_end, column_start, effect_color, "⬆", 0.46)
+				var vertical_ends := _special_line_endpoints(source, false)
+				if vertical_ends.size() == 2:
+					_spawn_special_projectile(vertical_ends[0], vertical_ends[1], effect_color, "⬇", 0.46)
+					_spawn_special_projectile(vertical_ends[1], vertical_ends[0], effect_color, "⬆", 0.46)
 			GameState.SPECIAL_RAINBOW:
 				effect_color = Color("#d6a5ff")
 				description = "گوی رنگین‌کمانی؛ پاک‌سازی مهره‌های هم‌رنگ"
