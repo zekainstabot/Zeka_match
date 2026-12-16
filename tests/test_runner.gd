@@ -622,6 +622,18 @@ func _test_board_view() -> void:
 	board.game.last_special_activations.clear()
 	board.game.last_special_clear_cells.clear()
 
+	# Multiple boosters may send projectiles to one shared target. Keep both
+	# travelling projectiles, but render only one impact blast for that cell.
+	board._special_blasted_cells.clear()
+	var shared_target := 31
+	var shared_center: Vector2 = board._special_cell_center(shared_target)
+	var blast_count_before: int = board._special_effect_spawn_count
+	board._spawn_special_projectile(Vector2(80, 80), shared_center, Color("#ff765f"), "➤", 0.06)
+	board._spawn_special_projectile(Vector2(120, 80), shared_center, Color("#62d9ff"), "➤", 0.06)
+	await create_timer(0.24).timeout
+	_check(board._special_effect_spawn_count - blast_count_before == 3, "overlapping special projectiles keep both launches but create one shared impact blast")
+	_check(board._special_blasted_cells.has(shared_target), "shared impact cell is registered once for the current special wave")
+
 	# A move's visual phases must be serialized: booster, clear, gravity, input.
 	var phase_order: Array[String] = []
 	var input_lock_samples: Array[bool] = []
