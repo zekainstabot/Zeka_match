@@ -718,8 +718,8 @@ func _test_board_view() -> void:
 	await create_timer(0.45).timeout
 	_check(local_unaffected_tile.position == local_unaffected_position and remote_unaffected_tile.position == remote_unaffected_position, "unaffected neighbouring and distant gems stay fixed for the full fall animation")
 
-	# Regression: a replacement gem may already exist in GameState while the
-	# break effect is playing, but it must stay visually hidden until that beat ends.
+	# A cleared replacement remains hidden after its break effect; gravity
+	# setup owns the reveal/hide handoff so no final-board flash can occur.
 	var break_cell := 3 * GameState.WIDTH + 3
 	board.game.last_cleared_gems = [
 		{"cell": break_cell, "kind": 2, "special": GameState.SPECIAL_NONE, "cascade": 0}
@@ -729,8 +729,37 @@ func _test_board_view() -> void:
 	await create_timer(0.10).timeout
 	_check(not board.tile_buttons[break_cell].visible, "replacement gem stays hidden while its match-break animation is playing")
 	await create_timer(0.38).timeout
-	_check(board.tile_buttons[break_cell].visible, "replacement gem is revealed only after the match-break animation completes")
+	_check(not board.tile_buttons[break_cell].visible, "replacement gem stays hidden until gravity setup starts")
 	board.game.last_cleared_gems.clear()
+	board._refresh_board(true)
+	_check(board.tile_buttons[break_cell].visible, "gravity setup reveals the destination control as its falling ghost takes over")
+	while board._is_animating:
+		await process_frame
+
+	# Final movement metadata may contain a source cell that is also another
+	# gem's destination. Both original positions must survive provenance mapping.
+	var chain_source_a := 4 * GameState.WIDTH + 6
+	var chain_source_b := 5 * GameState.WIDTH + 6
+	var chain_destination := 6 * GameState.WIDTH + 6
+	var chain_source_a_pos: Vector2 = board.tile_buttons[chain_source_a].global_position
+	var chain_source_b_pos: Vector2 = board.tile_buttons[chain_source_b].global_position
+	board._capture_board_state()
+	board.game.last_gravity_movements = [
+		{"from": chain_source_a, "to": chain_source_b, "kind": board.game.cells[chain_source_b], "special": board.game.special_types[chain_source_b]},
+		{"from": chain_source_b, "to": chain_destination, "kind": board.game.cells[chain_destination], "special": board.game.special_types[chain_destination]}
+	]
+	board.game.last_spawned_cells.clear()
+	board._refresh_board(true)
+	var source_a_ghost_found := false
+	var source_b_ghost_found := false
+	for ghost in board._gravity_ghosts:
+		source_a_ghost_found = source_a_ghost_found or ghost.global_position.distance_to(chain_source_a_pos) < 1.0
+		source_b_ghost_found = source_b_ghost_found or ghost.global_position.distance_to(chain_source_b_pos) < 1.0
+	_check(source_a_ghost_found and source_b_ghost_found, "adjacent gravity movements preserve both original ghost sources")
+	_check(_gravity_start_delay_for_cell(chain_destination) - _gravity_start_delay_for_cell(chain_source_a) >= 0.079, "bottom-up gravity stagger gives lower rows time to settle")
+	while board._is_animating:
+		await process_frame
+	board.game.last_gravity_movements.clear()
 
 	# Movement provenance must animate a gem even when its colour and special
 	# type happen to equal the values previously displayed at the destination.
