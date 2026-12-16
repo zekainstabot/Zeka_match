@@ -45,6 +45,7 @@ var _suppress_next_pressed: bool = false
 var _previous_tile_positions: Array[Vector2] = []
 var _special_effect_spawn_count: int = 0
 var _special_effect_nodes: Array[Node2D] = []
+var _special_blasted_cells: Dictionary = {}
 var _gravity_ghosts: Array[Control] = []
 var _gravity_hidden_tiles: Array[int] = []
 var _idle_hint_elapsed: float = 0.0
@@ -677,8 +678,11 @@ func _play_match_break_effects() -> void:
 
 func _play_cascade_break_effects(cascade_index: int) -> void:
 	var ordered_gems: Array[Dictionary] = []
+	var seen_cells: Dictionary = {}
 	for cleared in game.last_cleared_gems:
-		if int(cleared.get("cascade", 0)) == cascade_index:
+		var cell := int(cleared.get("cell", -1))
+		if int(cleared.get("cascade", 0)) == cascade_index and not seen_cells.has(cell):
+			seen_cells[cell] = true
 			ordered_gems.append(cleared)
 	ordered_gems.sort_custom(func(a: Dictionary, other: Dictionary) -> bool:
 		var distance_a := _distance_from_pending_swap(int(a.get("cell", -1)))
@@ -897,13 +901,22 @@ func _spawn_special_projectile(start: Vector2, finish: Vector2, effect_color: Co
 	tween.parallel().tween_property(projectile, "rotation", direction.angle() + TAU * 1.25, duration)
 	tween.parallel().tween_property(projectile, "scale", Vector2(0.62, 0.62), duration).set_delay(duration * 0.72)
 	tween.parallel().tween_property(projectile, "modulate:a", 0.0, duration * 0.24).set_delay(duration * 0.76)
-	tween.chain().tween_callback(_finish_special_projectile.bind(projectile, finish, effect_color))
+	var impact_cell := _special_cell_index_at_position(finish)
+	tween.chain().tween_callback(_finish_special_projectile.bind(projectile, finish, effect_color, impact_cell))
 	return projectile
 
 
-func _finish_special_projectile(projectile: Node2D, impact: Vector2, effect_color: Color) -> void:
-	_spawn_special_blast(impact, effect_color)
+func _finish_special_projectile(projectile: Node2D, impact: Vector2, effect_color: Color, impact_cell: int = -1) -> void:
+	_spawn_special_blast_once(impact, effect_color, impact_cell)
 	_release_special_effect(projectile)
+
+
+func _spawn_special_blast_once(center: Vector2, effect_color: Color, target_cell: int) -> Node2D:
+	if target_cell >= 0 and _special_blasted_cells.has(target_cell):
+		return null
+	if target_cell >= 0:
+		_special_blasted_cells[target_cell] = true
+	return _spawn_special_blast(center, effect_color)
 
 
 func _spawn_special_blast(center: Vector2, effect_color: Color) -> Node2D:
@@ -938,6 +951,22 @@ func _release_special_effect(effect: Node2D) -> void:
 	_special_effect_nodes.erase(effect)
 	if is_instance_valid(effect):
 		effect.queue_free()
+
+
+func _special_cell_index_at_position(point: Vector2) -> int:
+	var best_cell := -1
+	var best_distance := INF
+	for cell in range(tile_buttons.size()):
+		var center := _special_cell_center(cell)
+		var distance := center.distance_to(point)
+		if distance < best_distance:
+			best_distance = distance
+			best_cell = cell
+	if best_cell < 0:
+		return -1
+	var tile := tile_buttons[best_cell]
+	var tolerance := maxf(2.0, minf(tile.size.x, tile.size.y) * 0.12)
+	return best_cell if best_distance <= tolerance else -1
 
 
 func _special_targets(source: int, maximum: int = 3) -> Array[int]:
@@ -977,6 +1006,7 @@ func _special_line_endpoints(source: int, horizontal: bool) -> Array[Vector2]:
 func _play_special_activation_effects() -> void:
 	if game.last_special_activations.is_empty():
 		return
+	_special_blasted_cells.clear()
 	var summaries: Array[String] = []
 	for event in game.last_special_activations:
 		var source := int(event.get("cell", -1))
@@ -1015,7 +1045,7 @@ func _play_special_activation_effects() -> void:
 				effect_color = Color("#ffbd59")
 				description = "بمب؛ انفجار محدوده اطراف"
 				_spawn_special_projectile(source_center + Vector2(0.0, 14.0), source_center, effect_color, "✹", 0.20)
-				_spawn_special_blast(source_center, effect_color)
+				_spawn_special_blast_once(source_center, effect_color, source)
 			GameState.SPECIAL_PROPELLER:
 				effect_color = Color("#75e8d0")
 				description = "فرفره؛ پرواز به سمت هدف و پاک‌سازی اطراف آن"
