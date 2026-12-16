@@ -589,6 +589,26 @@ func _test_board_view() -> void:
 	board.game.last_special_activations.clear()
 	board.game.last_special_clear_cells.clear()
 
+	# Cleared replacement tiles must remain hidden between the break beat
+	# and gravity setup; revealing them early creates a visible reappearance.
+	var break_cell := 10
+	var break_tile: Button = board.tile_buttons[break_cell]
+	board._break_hidden_tiles.clear()
+	board._break_hidden_tiles.append(break_cell)
+	break_tile.visible = false
+	board.game.last_cleared_gems = [
+		{"cell": break_cell, "kind": board.game.cells[break_cell], "special": GameState.SPECIAL_NONE, "cascade": 0}
+	]
+	await board._play_match_break_effects()
+	_check(not break_tile.visible, "replacement gem stays hidden after break effects until gravity setup")
+	board.game.last_cleared_gems.clear()
+	board._refresh_board(true)
+	_check(break_tile.visible, "gravity setup restores the real destination tile in the same frame as ghost creation")
+	_check(is_equal_approx(break_tile.modulate.a, 0.0) or board._gravity_ghosts.is_empty(), "gravity destination is hidden behind its falling ghost")
+	while board._is_animating:
+		await process_frame
+	board._break_hidden_tiles.clear()
+
 	# A move's visual phases must be serialized: booster, clear, gravity, input.
 	var phase_order: Array[String] = []
 	var input_lock_samples: Array[bool] = []
