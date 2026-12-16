@@ -540,7 +540,7 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			destination_tile.modulate = Color(1, 1, 1, 0)
 			_gravity_hidden_tiles.append(i)
 			_gravity_ghosts.append(ghost)
-			var row_delay := float(int(i / GameState.WIDTH)) * 0.008
+			var row_delay := _gravity_start_delay_for_cell(i)
 			var distance := absf(destination_tile.global_position.y - ghost.global_position.y)
 			var duration := clampf(0.20 + distance / maxf(1.0, destination_tile.size.y) * 0.045, 0.22, 0.52)
 			tween.tween_property(ghost, "global_position", destination_tile.global_position, duration).set_delay(row_delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -556,6 +556,14 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			tween.kill()
 			_finish_board_animation()
 
+
+
+func _gravity_start_delay_for_cell(index: int) -> float:
+	if index < 0 or index >= GameState.WIDTH * GameState.HEIGHT:
+		return 0.0
+	# Start the bottom-most gems first; upper gems follow as the lower gaps open.
+	var row := int(index / GameState.WIDTH)
+	return float(GameState.HEIGHT - 1 - row) * 0.008
 
 
 func _tile_needs_movement_animation(index: int) -> bool:
