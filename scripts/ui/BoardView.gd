@@ -624,6 +624,9 @@ func _run_resolution_sequence(swap_pair: Array[int] = []) -> void:
 		if not game.resolve_next_cascade():
 			break
 
+	# The swap origin is only meaningful for this completed turn. Clear it
+	# so later propeller/manual activations are not sorted around an old move.
+	_pending_swap.clear()
 	resolution_phase_changed.emit("ready")
 	if game.is_objective_complete(target_score):
 		_finish_level(true)
