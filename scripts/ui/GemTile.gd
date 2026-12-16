@@ -104,16 +104,20 @@ class GemPainter extends Control:
 		draw_line(glint + Vector2(0, -4), glint + Vector2(0, 4), Color.WHITE, 2.0, true)
 
 	func _draw_chain_overlay(center: Vector2, radius: float) -> void:
-		# Two interlocking metal links cross the locked gem.
+		# The chain runs diagonally from the tile's upper-right edge to its lower-left edge.
 		var link_radius := radius * 0.30
-		var left_center := center + Vector2(-link_radius * 0.62, 0)
-		var right_center := center + Vector2(link_radius * 0.62, 0)
+		var chain_axis := Vector2(-1.0, 1.0).normalized()
+		var link_offset := chain_axis * link_radius * 0.62
+		var upper_right_link := center - link_offset
+		var lower_left_link := center + link_offset
 		var line_width := maxf(3.0, radius * 0.17)
-		for link_center in [left_center, right_center]:
+		for link_center in [upper_right_link, lower_left_link]:
 			draw_arc(link_center, link_radius, 0.0, TAU, 32, Color("#26354d"), line_width + 2.0, true)
 			draw_arc(link_center, link_radius, 0.0, TAU, 32, Color("#e8f1ff"), line_width * 0.58, true)
-		draw_line(left_center + Vector2(link_radius * 0.55, 0), right_center - Vector2(link_radius * 0.55, 0), Color("#26354d"), line_width, true)
-		draw_line(left_center + Vector2(link_radius * 0.55, -1), right_center - Vector2(link_radius * 0.55, -1), Color("#e8f1ff"), line_width * 0.42, true)
+		var connector_start := upper_right_link + chain_axis * link_radius * 0.55
+		var connector_end := lower_left_link - chain_axis * link_radius * 0.55
+		draw_line(connector_start, connector_end, Color("#26354d"), line_width, true)
+		draw_line(connector_start + Vector2(0.8, -0.8), connector_end + Vector2(0.8, -0.8), Color("#e8f1ff"), line_width * 0.42, true)
 
 	func _draw_special_icon(center: Vector2, radius: float) -> void:
 		match special_type:
