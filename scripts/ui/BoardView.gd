@@ -563,6 +563,10 @@ func _tile_needs_movement_animation(index: int) -> bool:
 		return false
 	if _animate_all_tiles or _gravity_source_by_destination.has(index) or _spawned_cell_lookup.has(index):
 		return true
+	# The two swapped cells have already completed their dedicated swap
+	# tween. A surviving swapped gem must not be faked as a new falling gem.
+	if _pending_swap.has(index):
+		return false
 	return (
 		_previous_cells.size() == tile_buttons.size()
 		and _previous_specials.size() == tile_buttons.size()

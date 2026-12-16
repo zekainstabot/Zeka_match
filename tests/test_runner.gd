@@ -538,6 +538,10 @@ func _test_board_view() -> void:
 	board._spawned_cell_lookup[0] = true
 	_check(board._tile_needs_movement_animation(0), "a newly spawned gem animates even when its displayed colour is unchanged")
 	board._spawned_cell_lookup.clear()
+	board._pending_swap.assign([0, 1])
+	board._previous_cells[0] = (board.game.cells[0] + 1) % GameState.KIND_COUNT
+	_check(not board._tile_needs_movement_animation(0), "a surviving swapped gem does not receive a false falling animation")
+	board._pending_swap.clear()
 
 	# Every special type must create a visible animated projectile or blast,
 	# and its transform must change while the effect is playing.
