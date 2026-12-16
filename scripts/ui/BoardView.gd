@@ -398,24 +398,14 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 	if not animate_swap_pair:
 		swap_pair.clear()
 	_gravity_source_by_destination.clear()
-	var origin_by_cell: Dictionary = {}
-	var spawned_lookup: Dictionary = {}
-	for spawned_index in game.last_spawned_cells:
-		spawned_lookup[int(spawned_index)] = true
-	# Compose provenance across cascades: a gem that falls twice still animates
-	# from its original cell, while a newly spawned gem always enters from above.
+	# GameState already composes each survivor's original identity across
+	# cascade waves. Treat these records as final source->destination pairs:
+	# erasing a source that is also another gem's destination loses valid ghosts.
 	for movement in game.last_gravity_movements:
 		var from_index := int(movement.get("from", -1))
 		var to_index := int(movement.get("to", -1))
-		var origin_index := from_index
-		if spawned_lookup.has(from_index):
-			origin_index = -1
-		elif origin_by_cell.has(from_index):
-			origin_index = int(origin_by_cell[from_index])
-		origin_by_cell.erase(from_index)
-		origin_by_cell[to_index] = origin_index
-	for destination in origin_by_cell.keys():
-		_gravity_source_by_destination[int(destination)] = int(origin_by_cell[destination])
+		if from_index >= 0 and to_index >= 0 and from_index != to_index:
+			_gravity_source_by_destination[to_index] = from_index
 	_spawned_cell_lookup.clear()
 	for spawned_index in game.last_spawned_cells:
 		_spawned_cell_lookup[int(spawned_index)] = true
@@ -563,7 +553,7 @@ func _gravity_start_delay_for_cell(index: int) -> float:
 		return 0.0
 	# Start the bottom-most gems first; upper gems follow as the lower gaps open.
 	var row := int(index / GameState.WIDTH)
-	return float(GameState.HEIGHT - 1 - row) * 0.008
+	return float(GameState.HEIGHT - 1 - row) * 0.040
 
 
 func _tile_needs_movement_animation(index: int) -> bool:
