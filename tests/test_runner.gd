@@ -24,6 +24,7 @@ func _run_all() -> void:
 	_test_campaign()
 	_test_game_state()
 	_test_rainbow_normal_combo()
+	_test_cascade_resolution()
 	_test_match_patterns()
 	_test_move_boundaries()
 	_test_gravity_metadata()
@@ -314,6 +315,73 @@ func _test_rainbow_normal_combo() -> void:
 	_check(rainbow_game.try_swap(rainbow_cell, normal_cell), "rainbow gem accepts a swap with a normal gem")
 	_check(rainbow_game.moves_left == moves_before - 1, "rainbow and normal combo consumes exactly one move")
 	_check(rainbow_game.cleared_by_color[4] >= expected_colour_count, "rainbow and normal combo clears every gem of the selected colour")
+
+	# Propeller combinations must choose two distinct active targets.
+	var propeller_game := GameState.new()
+	propeller_game.start_new_game(20, {"board_shape": "square"})
+	var propeller_cell := 3 * GameState.WIDTH + 3
+	var first_target := propeller_game._random_target_cell(propeller_cell)
+	var second_target := propeller_game._random_target_cell(propeller_cell, first_target)
+	_check(first_target != second_target, "propeller combo selects two distinct target cells")
+	_check(propeller_game.is_cell_active(first_target) and propeller_game.is_cell_active(second_target), "propeller combo targets are active board cells")
+
+
+func _test_cascade_resolution() -> void:
+	# A falling gem completes a match after the first clear; the resolver
+	# must detect and remove that second wave without compacting other columns.
+	var cascade := GameState.new()
+	cascade.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			var index := row * GameState.WIDTH + col
+			cascade.cells[index] = (row * 2 + col * 2) % GameState.KIND_COUNT
+			cascade.special_types[index] = GameState.SPECIAL_NONE
+	var falling_source := 3 * GameState.WIDTH + 3
+	var first_clear := 4 * GameState.WIDTH + 3
+	cascade.cells[4 * GameState.WIDTH + 2] = 2
+	cascade.cells[4 * GameState.WIDTH + 3] = 0
+	cascade.cells[4 * GameState.WIDTH + 4] = 2
+	cascade.cells[falling_source] = 2
+	var unaffected_before: Array[int] = []
+	for row in range(GameState.HEIGHT):
+		for col in [0, 1, 5, 6]:
+			unaffected_before.append(cascade.cells[row * GameState.WIDTH + col])
+	cascade._clear_cells_and_apply_gravity({first_clear: true}, [])
+	_check(cascade.cells[4 * GameState.WIDTH + 3] == 2, "first gravity pass drops the intended gem into the cascade row")
+	_check(cascade._find_matches().has(4 * GameState.WIDTH + 2), "gravity-created horizontal match is detected")
+	var unaffected_after: Array[int] = []
+	for row in range(GameState.HEIGHT):
+		for col in [0, 1, 5, 6]:
+			unaffected_after.append(cascade.cells[row * GameState.WIDTH + col])
+	_check(unaffected_after == unaffected_before, "first cascade gravity pass leaves unrelated columns unchanged")
+	cascade._resolve_all_matches()
+	_check(cascade._find_matches().is_empty(), "cascade resolver continues until no automatic matches remain")
+
+	# Provenance follows the same surviving gem through a second fall.
+	var provenance := GameState.new()
+	provenance.start_new_game(20, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			var index := row * GameState.WIDTH + col
+			provenance.cells[index] = (row * 2 + col * 2) % GameState.KIND_COUNT
+			provenance.special_types[index] = GameState.SPECIAL_NONE
+	var original_source := 4 * GameState.WIDTH + 3
+	var first_destination := 5 * GameState.WIDTH + 3
+	var final_destination := 6 * GameState.WIDTH + 3
+	var tracked_kind := provenance.cells[original_source]
+	provenance._clear_cells_and_apply_gravity({first_destination: true}, [])
+	_check(provenance.cells[first_destination] == tracked_kind, "first cascade pass moves the tracked gem into the intermediate cell")
+	provenance._clear_cells_and_apply_gravity({final_destination: true}, [])
+	_check(provenance.cells[final_destination] == tracked_kind, "second cascade pass moves the same survivor to its final cell")
+	var has_original_to_final := false
+	var has_stale_intermediate := false
+	for movement in provenance.last_gravity_movements:
+		if int(movement.get("from", -1)) == original_source and int(movement.get("to", -1)) == final_destination:
+			has_original_to_final = true
+		if int(movement.get("from", -1)) == original_source and int(movement.get("to", -1)) == first_destination:
+			has_stale_intermediate = true
+	_check(has_original_to_final, "cascade movement metadata maps the original source directly to the final destination")
+	_check(not has_stale_intermediate, "cascade movement metadata contains no stale intermediate destination")
 
 
 func _test_match_patterns() -> void:

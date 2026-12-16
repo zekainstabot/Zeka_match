@@ -647,9 +647,18 @@ func _play_match_break_effects() -> void:
 
 
 func _play_cascade_break_effects(cascade_index: int) -> void:
+	var ordered_gems: Array[Dictionary] = []
 	for cleared in game.last_cleared_gems:
-		if int(cleared.get("cascade", 0)) != cascade_index:
-			continue
+		if int(cleared.get("cascade", 0)) == cascade_index:
+			ordered_gems.append(cleared)
+	ordered_gems.sort_custom(func(a: Dictionary, other: Dictionary) -> bool:
+		var distance_a := _distance_from_pending_swap(int(a.get("cell", -1)))
+		var distance_b := _distance_from_pending_swap(int(other.get("cell", -1)))
+		if distance_a != distance_b:
+			return distance_a < distance_b
+		return int(a.get("cell", -1)) < int(other.get("cell", -1))
+	)
+	for cleared in ordered_gems:
 		var cell := int(cleared.get("cell", -1))
 		var kind := int(cleared.get("kind", 0))
 		if cell < 0 or cell >= tile_buttons.size() or kind < 0 or kind >= TILE_COLORS.size():
@@ -668,6 +677,30 @@ func _play_cascade_break_effects(cascade_index: int) -> void:
 			_break_hidden_tiles.append(cell)
 		var cell_size := minf(source_tile.size.x, source_tile.size.y)
 		var gem_radius := cell_size * 0.34
+
+		# Preserve the original gem artwork while the model already contains
+		# its replacement. This makes the actual cleared gem visible in the burst.
+		var burst_gem: GemTile.GemPainter = source_tile.painter.duplicate() as GemTile.GemPainter
+		burst_gem.set_visual(
+			kind,
+			base_color,
+			true,
+			int(cleared.get("special", GameState.SPECIAL_NONE)),
+			int(cleared.get("chain", 0)),
+			int(cleared.get("ice", 0))
+		)
+		burst_gem.position = source_tile.position
+		burst_gem.size = source_tile.size
+		burst_gem.pivot_offset = source_tile.size * 0.5
+		burst_gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		burst_gem.z_index = 33
+		grid.add_child(burst_gem)
+		var burst_tween := create_tween()
+		burst_tween.set_parallel(true)
+		burst_tween.tween_property(burst_gem, "scale", Vector2(1.42, 1.42), 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		burst_tween.tween_property(burst_gem, "rotation", 0.28, 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		burst_tween.tween_property(burst_gem, "modulate:a", 0.0, 0.30).set_delay(0.06)
+		burst_tween.chain().tween_callback(burst_gem.queue_free)
 
 		# Recreate the gem briefly so the player sees what is being shattered.
 		var gem := Polygon2D.new()
@@ -755,6 +788,20 @@ func _play_cascade_break_effects(cascade_index: int) -> void:
 			glint_tween.tween_property(glint, "scale", Vector2(0.25, 0.25), 0.26)
 			glint_tween.tween_property(glint, "modulate:a", 0.0, 0.26)
 			glint_tween.chain().tween_callback(glint.queue_free)
+
+
+func _distance_from_pending_swap(cell: int) -> int:
+	if _pending_swap.size() != 2 or cell < 0:
+		return 0
+	var row := int(cell / GameState.WIDTH)
+	var col := cell % GameState.WIDTH
+	var first_row := int(_pending_swap[0] / GameState.WIDTH)
+	var first_col := _pending_swap[0] % GameState.WIDTH
+	var second_row := int(_pending_swap[1] / GameState.WIDTH)
+	var second_col := _pending_swap[1] % GameState.WIDTH
+	var first_distance := absi(row - first_row) + absi(col - first_col)
+	var second_distance := absi(row - second_row) + absi(col - second_col)
+	return mini(first_distance, second_distance)
 
 
 func _special_cell_center(index: int) -> Vector2:
