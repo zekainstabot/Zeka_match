@@ -52,8 +52,8 @@ After each 15-level chapter, insert one separate bonus stage. The bonus stage is
 
 - First completion of any regular or bonus stage grants its regular coin reward and exactly 1 Zeka Coin.
 - Bonus stages grant a larger regular-coin reward.
-- Replaying a completed stage may improve its stars but never grants the first-completion currency again.
-- The next stage unlocks only after winning the current stage.
+- A completed stage is marked as passed and cannot be started again; the player proceeds directly to the next unlocked stage.
+- Losing leaves the current stage available for another attempt; winning unlocks the next stage.
 - Losing grants no completion rewards and unlocks nothing.
 
 ## Save migration

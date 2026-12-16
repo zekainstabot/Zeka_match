@@ -1,6 +1,7 @@
 extends SceneTree
 
 const GameState = preload("res://scripts/core/GameState.gd")
+const ResolutionEventQueue = preload("res://scripts/core/ResolutionEventQueue.gd")
 const LevelManager = preload("res://scripts/core/LevelManager.gd")
 const GemTile = preload("res://scripts/ui/GemTile.gd")
 const BoardView = preload("res://scripts/ui/BoardView.gd")
@@ -26,6 +27,7 @@ func _run_all() -> void:
 	_test_move_boundaries()
 	_test_gravity_metadata()
 	_test_advanced_invariants()
+	_test_deep_regressions()
 	await _test_gem_rendering()
 	await _test_board_view()
 	print("\nTEST SUMMARY: %d passed, %d failed" % [passed, failed])
@@ -49,14 +51,17 @@ func _test_campaign() -> void:
 	completion_manager.unlocked_level = 1
 	completion_manager.regular_coins = 0
 	completion_manager.zeka_coins = 0
+	_check(completion_manager.can_play_level(1), "only the current unlocked stage can be started")
 	var first_finish: Dictionary = completion_manager.complete_level(1, 999999)
 	_check(completion_manager.is_completed(1), "finishing a stage records it as completed")
 	_check(completion_manager.unlocked_level == 2, "finishing a stage unlocks the next stage")
-	_check(not first_finish.has("stars"), "stage completion no longer calculates star ratings")
+	_check(not completion_manager.can_play_level(1), "a completed stage cannot be played again")
+	_check(completion_manager.can_play_level(2), "the player can move forward to the newly unlocked stage")
+	_check(not completion_manager.can_play_level(3), "future stages remain unavailable until the current stage is passed")
 	_check(int(first_finish.get("zeka_coins", 0)) == 1, "first stage completion grants one Zeka coin")
 	var repeat_finish: Dictionary = completion_manager.complete_level(1, 1)
-	_check(not bool(repeat_finish.get("first_completion", true)), "replaying a completed stage does not count as a first completion")
-	_check(int(repeat_finish.get("zeka_coins", 0)) == 0, "replaying a completed stage does not grant another Zeka coin")
+	_check(not bool(repeat_finish.get("first_completion", true)), "duplicate completion calls do not count as a first completion")
+	_check(int(repeat_finish.get("zeka_coins", 0)) == 0, "duplicate completion calls do not grant another Zeka coin")
 
 func _test_game_state() -> void:
 	var game = GameState.new()
@@ -441,7 +446,7 @@ func _test_board_view() -> void:
 	for special_type in special_animation_types:
 		board.game.last_special_activations.clear()
 		board.game.last_special_activations.append({"cell": 24, "type": special_type, "target": 31})
-		board.game.last_special_clear_cells = [17, 24, 31, 38]
+		board.game.last_special_clear_cells.assign([17, 24, 31, 38])
 		board._capture_board_state()
 		var effects_before: int = board._special_effect_spawn_count
 		board._play_special_activation_effects()
@@ -454,6 +459,33 @@ func _test_board_view() -> void:
 			_check(is_instance_valid(animated_effect) and (animated_effect.position.distance_to(initial_position) > 0.5 or animated_effect.scale.distance_to(initial_scale) > 0.01), "special type %d visibly changes position or size during animation" % special_type)
 	board.game.last_special_activations.clear()
 	board.game.last_special_clear_cells.clear()
+
+	# A move's visual phases must be serialized: booster, clear, gravity, input.
+	var phase_order: Array[String] = []
+	var input_lock_samples: Array[bool] = []
+	var phase_callback := func(phase: String) -> void:
+		phase_order.append(phase)
+		input_lock_samples.append(board._is_animating)
+	board.resolution_phase_changed.connect(phase_callback)
+	board.game.last_special_activations.assign([
+		{"cell": 24, "type": GameState.SPECIAL_ROCKET_H}
+	])
+	board.game.last_special_clear_cells.assign([21, 22, 23, 24, 25, 26, 27])
+	board.game.last_cleared_gems = [
+		{"cell": 24, "kind": 2, "special": GameState.SPECIAL_NONE, "cascade": 0}
+	]
+	board._capture_board_state()
+	board._run_resolution_sequence()
+	await create_timer(1.15).timeout
+	board.resolution_phase_changed.disconnect(phase_callback)
+	var input_locked_through_phases := input_lock_samples.size() == 4
+	for was_locked in input_lock_samples:
+		input_locked_through_phases = input_locked_through_phases and was_locked
+	_check(phase_order == ["special_effects", "clear_effects", "gravity", "ready"], "turn phases run in booster-clear-gravity order")
+	_check(input_locked_through_phases and not board._is_animating, "player input stays locked until all visual phases finish")
+	board.game.last_special_activations.clear()
+	board.game.last_special_clear_cells.clear()
+	board.game.last_cleared_gems.clear()
 
 	# A simple selection change must repaint only the selected tile.
 	var updates_before: int = board._tile_visual_update_count
@@ -533,6 +565,39 @@ func _test_board_view() -> void:
 	_check(remote_unaffected_tile.position == remote_unaffected_position, "distant gem never starts moving during a local fall")
 	await create_timer(0.45).timeout
 	_check(local_unaffected_tile.position == local_unaffected_position and remote_unaffected_tile.position == remote_unaffected_position, "unaffected neighbouring and distant gems stay fixed for the full fall animation")
+
+	# Regression: a replacement gem may already exist in GameState while the
+	# break effect is playing, but it must stay visually hidden until that beat ends.
+	var break_cell := 3 * GameState.WIDTH + 3
+	board.game.last_cleared_gems = [
+		{"cell": break_cell, "kind": 2, "special": GameState.SPECIAL_NONE, "cascade": 0}
+	]
+	board.tile_buttons[break_cell].visible = true
+	board._play_match_break_effects()
+	await create_timer(0.10).timeout
+	_check(not board.tile_buttons[break_cell].visible, "replacement gem stays hidden while its match-break animation is playing")
+	await create_timer(0.38).timeout
+	_check(board.tile_buttons[break_cell].visible, "replacement gem is revealed only after the match-break animation completes")
+	board.game.last_cleared_gems.clear()
+
+	# Movement provenance must animate a gem even when its colour and special
+	# type happen to equal the values previously displayed at the destination.
+	var same_colour_source := 4 * GameState.WIDTH + 2
+	var same_colour_destination := 5 * GameState.WIDTH + 2
+	var same_colour_tile: Button = board.tile_buttons[same_colour_destination]
+	var same_colour_source_position: Vector2 = board.tile_buttons[same_colour_source].position
+	board._capture_board_state()
+	board.game.last_gravity_movements.clear()
+	board.game.last_gravity_movements.append({
+		"from": same_colour_source,
+		"to": same_colour_destination,
+		"kind": board.game.cells[same_colour_destination],
+		"special": board.game.special_types[same_colour_destination]
+	})
+	board.game.last_spawned_cells.clear()
+	board._refresh_board(true)
+	_check(same_colour_tile.position == same_colour_source_position, "gravity provenance animates a gem even when its colour and special type are unchanged")
+	await create_timer(0.45).timeout
 	board.game.cells[0] = -1
 	board._refresh_board()
 	_check(not board.tile_buttons[0].painter.show_gem, "empty gravity cell is rendered without a replacement gem")
@@ -558,7 +623,10 @@ func _test_advanced_invariants() -> void:
 		var board_values_valid := true
 		for cell_index in range(stage.cells.size()):
 			if stage.is_cell_active(cell_index):
-				if stage.cells[cell_index] < 0 or stage.cells[cell_index] >= GameState.KIND_COUNT:
+				if stage.crate_layers[cell_index] > 0:
+					if stage.cells[cell_index] != -1:
+						board_values_valid = false
+				elif stage.cells[cell_index] < 0 or stage.cells[cell_index] >= GameState.KIND_COUNT:
 					board_values_valid = false
 			elif stage.cells[cell_index] != -1 or stage.special_types[cell_index] != GameState.SPECIAL_NONE:
 				board_values_valid = false
@@ -643,3 +711,205 @@ func _test_advanced_invariants() -> void:
 				if gravity.cells[index] != expected_kind or gravity.special_types[index] != GameState.SPECIAL_NONE:
 					outside_column_unchanged = false
 		_check(outside_column_unchanged, "gravity property trial %d leaves all unrelated columns unchanged" % trial)
+
+
+func _test_deep_regressions() -> void:
+	# The event queue guarantees FIFO order and exactly-once activation even
+	# when overlapping boosters try to enqueue the same cell repeatedly.
+	var event_queue = ResolutionEventQueue.new()
+	_check(event_queue.pending_count() == 0 and not event_queue.has_pending(), "resolution queue starts empty")
+	_check(not event_queue.enqueue(-1), "resolution queue rejects negative cell indices")
+	_check(event_queue.enqueue(12), "resolution queue accepts its first activation")
+	_check(not event_queue.enqueue(12), "resolution queue deduplicates a repeated pending activation")
+	_check(event_queue.enqueue(5), "resolution queue accepts a second distinct activation")
+	_check(event_queue.enqueue(19), "resolution queue accepts a third distinct activation")
+	_check(event_queue.pending_count() == 3, "overlapping effects leave only unique pending activations")
+	_check(event_queue.pop_next() == 12, "resolution queue preserves first-in first-out order")
+	_check(event_queue.was_processed(12), "dequeued activation is marked processed")
+	_check(not event_queue.enqueue(12), "processed activation cannot be scheduled again")
+	_check(event_queue.pop_next() == 5, "second activation follows the first")
+	_check(event_queue.pop_next() == 19, "third activation follows the second")
+	_check(not event_queue.has_pending() and event_queue.pop_next() == -1, "empty queue safely returns its sentinel")
+	event_queue.clear()
+	_check(not event_queue.was_processed(12) and event_queue.pending_count() == 0, "queue clear resets pending and processed state")
+	_check(event_queue.enqueue(12) and event_queue.pop_next() == 12, "cleared queue can be reused for a new turn")
+
+	# Priority order is deterministic, and equal-priority events remain FIFO.
+	var priority_queue = ResolutionEventQueue.new()
+	_check(priority_queue.enqueue(40, 3), "priority queue accepts propeller activation")
+	_check(priority_queue.enqueue(41, 0), "priority queue accepts rocket activation")
+	_check(priority_queue.enqueue(42, 2), "priority queue accepts rainbow activation")
+	_check(priority_queue.enqueue(43, 1), "priority queue accepts bomb activation")
+	_check(priority_queue.enqueue(44, 0), "priority queue accepts second rocket activation")
+	_check(priority_queue.pop_next() == 41, "rockets run before lower-priority boosters")
+	_check(priority_queue.pop_next() == 44, "same-priority rockets preserve their enqueue order")
+	_check(priority_queue.pop_next() == 43, "bomb runs after rockets and before rainbow")
+	_check(priority_queue.pop_next() == 42, "rainbow runs after bomb")
+	_check(priority_queue.pop_next() == 40, "propeller runs after rainbow")
+	_check(priority_queue.enqueue(45, 0), "new resolution accepts a fresh rocket activation")
+	_check(priority_queue.pop_next() == 45, "fresh activation is processed after prior queue was drained")
+	priority_queue.clear()
+	_check(priority_queue.enqueue(40, 0) and priority_queue.pop_next() == 40, "processed cells can activate again after resolution reset")
+
+	# Geometry and input invariants across non-rectangular boards.
+	var shaped := GameState.new()
+	shaped.start_new_game(12, {"board_shape": "diamond"})
+	var inactive_corner := 0
+	var center_cell := 3 * GameState.WIDTH + 3
+	_check(not shaped.is_cell_active(inactive_corner), "diamond board excludes its far corner")
+	_check(not shaped.is_adjacent(inactive_corner, 1), "inactive cells cannot participate in adjacency")
+	var shape_snapshot: Array[int] = shaped.cells.duplicate()
+	_check(not shaped.try_swap(inactive_corner, center_cell), "swap from an inactive shape cell is rejected")
+	_check(shaped.cells == shape_snapshot and shaped.moves_left == 12, "inactive-cell swap rejection has no side effects")
+
+	# Objective completion must satisfy all configured dimensions together.
+	var objective := GameState.new()
+	objective.start_new_game(10, {"goal_color": 2, "goal_color_count": 2, "chain_cells": [23], "ice_cells": [24]})
+	objective.cleared_by_color[2] = 2
+	objective.chains_cleared = 1
+	_check(not objective.is_objective_complete(), "colour and chain progress cannot bypass an unfinished ice objective")
+	objective.ice_cleared = 1
+	_check(objective.is_objective_complete(), "objective completes only after colour, chain, and ice targets are all met")
+
+	# A chain touched by multiple adjacent matched gems is counted once per clear.
+	var chain_game := GameState.new()
+	chain_game.start_new_game(10, {"board_shape": "square"})
+	chain_game.cells.fill(1)
+	chain_game.chain_layers[23] = 1
+	chain_game.cells[24] = 2
+	chain_game.cells[25] = 2
+	chain_game.cells[26] = 2
+	chain_game._clear_cells_and_apply_gravity({24: true, 25: true, 26: true}, [24, 25, 26])
+	_check(chain_game.chains_cleared == 1 and chain_game.chain_layers[23] == 0, "one chain adjacent to several matched gems loses exactly one layer")
+	_check(chain_game.cells[23] == 1, "chipping an adjacent chain preserves the gem beneath it")
+
+	# Wooden crates take one hit per adjacent valid match and open into refillable cells.
+	var crate_game := GameState.new()
+	crate_game.start_new_game(10, {"board_shape": "square", "crate_cells": [23], "crate_hits": 1})
+	crate_game.cells.fill(1)
+	crate_game.cells[23] = -1
+	for match_cell in [24, 25, 26]:
+		crate_game.cells[match_cell] = 2
+	crate_game._clear_cells_and_apply_gravity({24: true, 25: true, 26: true}, [24, 25, 26])
+	_check(crate_game.crate_layers[23] == 0 and crate_game.crates_cleared == 1, "one adjacent match destroys a wooden crate completely")
+	_check(crate_game.cells[23] >= 0, "destroyed crate space is refilled by gravity on the first adjacent match")
+	_check(crate_game.is_objective_complete() == false, "crate destruction alone cannot bypass the colour objective")
+
+	# Ice is chipped by a clear and its progress is recorded independently.
+	var ice_game := GameState.new()
+	ice_game.start_new_game(10, {"board_shape": "square"})
+	ice_game.cells.fill(3)
+	ice_game.ice_layers[24] = 1
+	ice_game._clear_cells_and_apply_gravity({24: true}, [])
+	_check(ice_game.ice_cleared == 1 and ice_game.ice_layers[24] == 0, "clearing an iced cell records exactly one ice layer")
+	_check(ice_game.score >= GameState.POINTS_PER_TILE, "a real gem clear awards its base score")
+
+	# Special effect footprints are clipped to the board edges.
+	var bomb_game := GameState.new()
+	bomb_game.start_new_game(10, {"board_shape": "square"})
+	bomb_game.cells.fill(0)
+	bomb_game.special_types[0] = GameState.SPECIAL_BOMB
+	var bomb_clear: Dictionary = {0: true}
+	bomb_game._expand_special_effects(bomb_clear, -1)
+	_check(bomb_clear.has(0) and bomb_clear.has(1) and bomb_clear.has(7) and bomb_clear.has(8), "corner bomb includes its valid two-by-two footprint")
+	_check(not bomb_clear.has(2) and not bomb_clear.has(14), "corner bomb never spills beyond its clipped footprint")
+
+	var rocket_game := GameState.new()
+	rocket_game.start_new_game(10, {"board_shape": "square"})
+	rocket_game.cells.fill(0)
+	var rocket_center := 3 * GameState.WIDTH + 3
+	rocket_game.special_types[rocket_center] = GameState.SPECIAL_ROCKET_H
+	var rocket_clear: Dictionary = {rocket_center: true}
+	rocket_game._expand_special_effects(rocket_clear, -1)
+	var rocket_row_complete := true
+	for col in range(GameState.WIDTH):
+		if not rocket_clear.has(3 * GameState.WIDTH + col):
+			rocket_row_complete = false
+	_check(rocket_row_complete, "horizontal rocket clears every cell in its row")
+	_check(not rocket_clear.has(2 * GameState.WIDTH + 3), "horizontal rocket leaves the adjacent row untouched")
+
+	# Rainbow + normal clears only the selected normal colour, plus the rainbow.
+	var rainbow_game := GameState.new()
+	rainbow_game.start_new_game(10, {"board_shape": "square"})
+	for index in range(rainbow_game.cells.size()):
+		rainbow_game.cells[index] = index % GameState.KIND_COUNT
+	rainbow_game.cells[24] = 4
+	rainbow_game.special_types[24] = GameState.SPECIAL_RAINBOW
+	var rainbow_clear: Dictionary = {24: true}
+	rainbow_game._expand_special_effects(rainbow_clear, 2)
+	var rainbow_targets_valid := rainbow_clear.has(24)
+	for index in range(rainbow_game.cells.size()):
+		if rainbow_game.cells[index] == 2 and not rainbow_clear.has(index):
+			rainbow_targets_valid = false
+		if rainbow_game.cells[index] != 2 and index != 24 and rainbow_clear.has(index):
+			rainbow_targets_valid = false
+	_check(rainbow_targets_valid, "rainbow colour targeting clears all and only gems of the chosen colour")
+
+	# Gravity movement metadata must retain exact source and destination cells.
+	var provenance := GameState.new()
+	provenance.start_new_game(10, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			var cell := row * GameState.WIDTH + col
+			provenance.cells[cell] = (row + col) % GameState.KIND_COUNT
+			provenance.special_types[cell] = GameState.SPECIAL_NONE
+	provenance.special_types[3 * GameState.WIDTH + 3] = GameState.SPECIAL_BOMB
+	provenance._clear_cells_and_apply_gravity({2 * GameState.WIDTH + 3: true, 4 * GameState.WIDTH + 3: true}, [])
+	var movement_records_valid := not provenance.last_gravity_movements.is_empty()
+	for movement in provenance.last_gravity_movements:
+		var source := int(movement.get("from", -1))
+		var destination := int(movement.get("to", -1))
+		if source < 0 or destination < 0 or source == destination or int(movement.get("kind", -1)) < 0:
+			movement_records_valid = false
+	_check(movement_records_valid, "gravity emits complete source-to-destination provenance for every moved gem")
+	_check(provenance.special_types[4 * GameState.WIDTH + 3] == GameState.SPECIAL_BOMB, "gravity preserves a falling special gem's type")
+
+	# A hole between active segments must stop gravity from crossing the gap.
+	var segmented := GameState.new()
+	segmented.start_new_game(10, {"board_shape": "square"})
+	for row in range(GameState.HEIGHT):
+		for col in range(GameState.WIDTH):
+			segmented.cells[row * GameState.WIDTH + col] = (row + col) % GameState.KIND_COUNT
+	var upper_segment_before: Array[int] = []
+	for row in range(3):
+		upper_segment_before.append(segmented.cells[row * GameState.WIDTH + 3])
+	segmented.active_cells[3 * GameState.WIDTH + 3] = false
+	segmented.cells[3 * GameState.WIDTH + 3] = -1
+	segmented.special_types[3 * GameState.WIDTH + 3] = GameState.SPECIAL_NONE
+	segmented._clear_cells_and_apply_gravity({5 * GameState.WIDTH + 3: true}, [])
+	var upper_segment_unchanged := true
+	for row in range(3):
+		if segmented.cells[row * GameState.WIDTH + 3] != upper_segment_before[row]:
+			upper_segment_unchanged = false
+	_check(upper_segment_unchanged, "gravity never pulls gems across an inactive gap in a column")
+
+	# Hint search is observational: it cannot consume a move or alter tile data.
+	var hint_game := GameState.new()
+	hint_game.start_new_game(9, {"board_shape": "square"})
+	var hint_cells: Array[int] = hint_game.cells.duplicate()
+	var hint_specials: Array[int] = hint_game.special_types.duplicate()
+	var hint_moves := hint_game.moves_left
+	var repeated_hint_a: Array[int] = hint_game.find_hint_move()
+	var repeated_hint_b: Array[int] = hint_game.find_hint_move()
+	_check(repeated_hint_a.size() == 2 and hint_game.is_adjacent(repeated_hint_a[0], repeated_hint_a[1]), "hint search returns one legal adjacent move")
+	_check(repeated_hint_a == repeated_hint_b, "unchanged board produces a stable hint")
+	_check(hint_game.cells == hint_cells and hint_game.special_types == hint_specials and hint_game.moves_left == hint_moves, "repeated hint searches never mutate game state")
+
+	# Invalid special activation must be rejected without spending a turn.
+	var invalid_propeller := GameState.new()
+	invalid_propeller.start_new_game(7, {"board_shape": "square"})
+	var propeller_moves := invalid_propeller.moves_left
+	_check(not invalid_propeller.activate_propeller(24, 25), "normal gem cannot be activated as a propeller")
+	_check(invalid_propeller.moves_left == propeller_moves, "rejected propeller activation does not consume a move")
+
+	# Clearing cells records their original colour and cascade wave consistently.
+	var event_game := GameState.new()
+	event_game.start_new_game(10, {"board_shape": "square"})
+	event_game.cells.fill(0)
+	event_game.cells[24] = 3
+	event_game._clear_cells_and_apply_gravity({24: true}, [24], 4)
+	var event_found := false
+	for event in event_game.last_cleared_gems:
+		if int(event.get("cell", -1)) == 24:
+			event_found = int(event.get("kind", -1)) == 3 and int(event.get("cascade", -1)) == 4
+	_check(event_found, "clear-animation event preserves the removed gem colour and exact cascade index")

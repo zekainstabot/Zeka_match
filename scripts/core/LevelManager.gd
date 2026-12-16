@@ -88,6 +88,13 @@ func _build_levels() -> void:
 				config["ice_target"] = ice_count
 				if rank <= 3:
 					config["lesson"] = "مرور ترکیبی زنجیر و یخ"
+				if rank >= 3:
+					config["crate_cells"] = [42, 43, 44, 45, 46, 47, 48].slice(0, mini(7, 2 + int(rank / 3)))
+					config["crate_hits"] = 1
+					config["crate_target"] = config["crate_cells"].size()
+					config["mechanic"] = "chain_ice_crates"
+					if rank == 3:
+						config["lesson"] = "جعبه‌های چوبی؛ کنارشان ترکیب بساز تا بشکنند"
 
 			LEVELS.append(config)
 
@@ -150,7 +157,13 @@ func is_completed(level_number: int) -> bool:
 	return int(saved_value) > 0
 
 
-func complete_level(level_number: int, _score: int = 0) -> Dictionary:
+func can_play_level(level_number: int) -> bool:
+	# Campaign progression is forward-only: completed stages are never replayed.
+	# An unfinished current stage remains available after a loss.
+	return level_number == unlocked_level and level_number >= 1 and level_number <= LEVELS.size() and not is_completed(level_number)
+
+
+func complete_level(level_number: int, _final_score: int = 0) -> Dictionary:
 	if level_number < 1 or level_number > LEVELS.size():
 		return {}
 	var config: Dictionary = get_level(level_number)
@@ -167,7 +180,12 @@ func complete_level(level_number: int, _score: int = 0) -> Dictionary:
 	if level_number == unlocked_level and unlocked_level < LEVELS.size():
 		unlocked_level += 1
 	save_progress()
-	return {"coins": coin_reward, "zeka_coins": zeka_reward, "first_completion": first_completion, "is_bonus": bool(config.get("is_bonus", false))}
+	return {
+		"coins": coin_reward,
+		"zeka_coins": zeka_reward,
+		"first_completion": first_completion,
+		"is_bonus": bool(config.get("is_bonus", false))
+	}
 
 
 func _migrate_old_progress(cfg: ConfigFile) -> void:

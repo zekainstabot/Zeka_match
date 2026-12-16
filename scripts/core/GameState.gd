@@ -3,7 +3,9 @@ class_name ZekaGameState
 
 const WIDTH: int = 7
 const HEIGHT: int = 7
+const ResolutionEventQueue = preload("res://scripts/core/ResolutionEventQueue.gd")
 const KIND_COUNT: int = 5
+const MAX_CASCADE_WAVES: int = 100
 const STARTING_MOVES: int = 30
 const POINTS_PER_TILE: int = 10
 const SPECIAL_NONE: int = 0
@@ -19,9 +21,12 @@ var cells: Array[int] = []
 var active_cells: Array[bool] = []
 var chain_layers: Array[int] = []
 var ice_layers: Array[int] = []
+var crate_layers: Array[int] = []
 var special_types: Array[int] = []
 var chains_cleared: int = 0
 var ice_cleared: int = 0
+var crates_cleared: int = 0
+var crate_target: int = 0
 var chain_target: int = 0
 var ice_target: int = 0
 var score: int = 0
@@ -50,6 +55,8 @@ func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictiona
 	moves_left = maxi(1, starting_moves)
 	chains_cleared = 0
 	ice_cleared = 0
+	crates_cleared = 0
+	crate_target = 0
 	chain_target = 0
 	ice_target = 0
 	active_cells.resize(WIDTH * HEIGHT)
@@ -58,8 +65,10 @@ func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictiona
 			active_cells[row * WIDTH + col] = _shape_cell_is_active(str(level_config.get("board_shape", "square")), row, col)
 	chain_layers.resize(WIDTH * HEIGHT)
 	ice_layers.resize(WIDTH * HEIGHT)
+	crate_layers.resize(WIDTH * HEIGHT)
 	chain_layers.fill(0)
 	ice_layers.fill(0)
+	crate_layers.fill(0)
 	special_types.resize(WIDTH * HEIGHT)
 	special_types.fill(SPECIAL_NONE)
 	for cell_index in level_config.get("chain_cells", []):
@@ -70,8 +79,18 @@ func start_new_game(starting_moves: int = STARTING_MOVES, level_config: Dictiona
 		if int(cell_index) >= 0 and int(cell_index) < ice_layers.size() and active_cells[int(cell_index)]:
 			ice_layers[int(cell_index)] = 1
 			ice_target += 1
+	for cell_index in level_config.get("crate_cells", []):
+		var crate_index := int(cell_index)
+		if crate_index >= 0 and crate_index < crate_layers.size() and active_cells[crate_index]:
+			crate_layers[crate_index] = maxi(1, int(level_config.get("crate_hits", 1)))
+			crate_target += 1
 	_load_best_score()
 	_generate_clean_board()
+	# The clean-board generator fills active cells; restore configured crate blockers afterwards.
+	for crate_index in range(crate_layers.size()):
+		if crate_layers[crate_index] > 0:
+			cells[crate_index] = -1
+			special_types[crate_index] = SPECIAL_NONE
 
 
 
@@ -101,7 +120,7 @@ func is_cell_locked(cell_index: int) -> bool:
 
 func is_objective_complete(_target_score: int = 0) -> bool:
 	var color_goal_met := goal_color >= 0 and goal_color < cleared_by_color.size() and cleared_by_color[goal_color] >= goal_color_count
-	return color_goal_met and chains_cleared >= chain_target and ice_cleared >= ice_target
+	return color_goal_met and chains_cleared >= chain_target and ice_cleared >= ice_target and crates_cleared >= crate_target
 
 
 func _generate_clean_board() -> void:
@@ -116,8 +135,18 @@ func _generate_clean_board() -> void:
 				cells[cell_index] = -1
 				continue
 			cells[cell_index] = randi_range(0, KIND_COUNT - 1)
-			while _would_match_at(cell_index):
+			# Never let an unlucky board pattern trap generation in an unbounded
+			# reroll loop. Try a bounded number of random colours, then inspect
+			# every colour once before accepting the least-bad fallback.
+			var rerolls := 0
+			while _would_match_at(cell_index) and rerolls < KIND_COUNT * 4:
 				cells[cell_index] = randi_range(0, KIND_COUNT - 1)
+				rerolls += 1
+			if _would_match_at(cell_index):
+				for candidate_kind in range(KIND_COUNT):
+					cells[cell_index] = candidate_kind
+					if not _would_match_at(cell_index):
+						break
 	if not has_possible_moves():
 		shuffle_board()
 
@@ -155,7 +184,7 @@ func try_swap(first: int, second: int) -> bool:
 		_swap_specials(first, second)
 		return false
 	moves_left -= 1
-	_resolve_all_matches(second)
+	_resolve_one_match_wave(second, 0)
 	return true
 
 
@@ -185,7 +214,6 @@ func activate_propeller(propeller_cell: int, target_cell: int = -1) -> bool:
 	special_types[propeller_cell] = SPECIAL_NONE
 	_expand_special_effects(clear_lookup, -1)
 	_clear_cells_and_apply_gravity(clear_lookup, [])
-	_resolve_all_matches()
 	return true
 
 
@@ -246,7 +274,6 @@ func _resolve_special_swap(first: int, second: int, first_type: int, second_type
 		clear_lookup[second] = true
 	_expand_special_effects(clear_lookup, -1)
 	_clear_cells_and_apply_gravity(clear_lookup, [])
-	_resolve_all_matches()
 
 
 func _random_target_cell(exclude_cell: int) -> int:
@@ -300,7 +327,9 @@ func shuffle_board() -> void:
 				special_types[index] = SPECIAL_NONE
 		if _find_matches().is_empty() and has_possible_moves():
 			return
-	_generate_clean_board()
+	# A pathological board must not recurse forever. Leave the current
+	# arrangement in place; the explicit shuffle action remains available.
+	return
 
 
 func _is_valid_match_swap(first: int, second: int) -> bool:
@@ -453,26 +482,51 @@ func _hit_chain(cell_index: int, hit_this_cascade: Dictionary) -> void:
 	chains_cleared += 1
 
 
-func _resolve_all_matches(preferred_special_cell: int = -1) -> void:
+func _resolve_one_match_wave(preferred_special_cell: int = -1, cascade_index: int = 0) -> bool:
 	var matches: Array = _find_matches()
-	while not matches.is_empty():
-		var clear_lookup: Dictionary = {}
-		for cell_index in matches:
-			clear_lookup[int(cell_index)] = true
+	if matches.is_empty():
+		return false
 
-		var creation := _find_special_creation(matches, preferred_special_cell)
+	var clear_lookup: Dictionary = {}
+	for cell_index in matches:
+		clear_lookup[int(cell_index)] = true
+
+	var creation := _find_special_creation(matches, preferred_special_cell)
+	if not creation.is_empty():
+		var created_at := int(creation.cell)
+		special_types[created_at] = int(creation.type)
+		clear_lookup.erase(created_at)
+
+	_expand_special_effects(clear_lookup, -1)
+	var matched_cells: Array[int] = []
+	for cell_index in matches:
+		matched_cells.append(int(cell_index))
+	_clear_cells_and_apply_gravity(clear_lookup, matched_cells, cascade_index)
+	return true
+
+
+# Gameplay resolves one wave at a time so the board can animate its fall
+# before the next automatic match is calculated.
+func resolve_next_cascade() -> bool:
+	last_special_activations.clear()
+	last_special_clear_cells.clear()
+	last_cleared_gems.clear()
+	last_gravity_movements.clear()
+	last_spawned_cells.clear()
+	return _resolve_one_match_wave(-1, 0)
+
+
+# Retained as a synchronous helper for model-level tests and simulations.
+# The live board uses resolve_next_cascade() between visible animation phases.
+func _resolve_all_matches(preferred_special_cell: int = -1) -> void:
+	var cascade_index := 0
+	while cascade_index < MAX_CASCADE_WAVES:
+		if not _resolve_one_match_wave(preferred_special_cell, cascade_index):
+			break
 		preferred_special_cell = -1
-		if not creation.is_empty():
-			var created_at := int(creation.cell)
-			special_types[created_at] = int(creation.type)
-			clear_lookup.erase(created_at)
-
-		_expand_special_effects(clear_lookup, -1)
-		var matched_cells: Array[int] = []
-		for cell_index in matches:
-			matched_cells.append(int(cell_index))
-		_clear_cells_and_apply_gravity(clear_lookup, matched_cells)
-		matches = _find_matches()
+		cascade_index += 1
+	if cascade_index >= MAX_CASCADE_WAVES and not _find_matches().is_empty():
+		push_warning("Cascade resolution stopped after %d waves to prevent an endless chain." % MAX_CASCADE_WAVES)
 
 	# Do not auto-shuffle the whole board after a clear: untouched columns
 	# must remain exactly as they were. The player can use the shuffle action
@@ -558,17 +612,13 @@ func _is_part_of_same_colour_square(index: int, kind: int) -> bool:
 
 
 func _expand_special_effects(clear_lookup: Dictionary, rainbow_kind: int) -> void:
-	var queue: Array[int] = []
+	var queue = ResolutionEventQueue.new()
 	for key in clear_lookup.keys():
 		var index := int(key)
 		if index >= 0 and index < special_types.size() and special_types[index] > SPECIAL_NONE:
-			queue.append(index)
-	var processed: Dictionary = {}
-	while not queue.is_empty():
-		var index: int = int(queue.pop_front())
-		if processed.has(index):
-			continue
-		processed[index] = true
+			queue.enqueue(index, _special_activation_priority(special_types[index]))
+	while queue.has_pending():
+		var index: int = queue.pop_next()
 		var special_type := special_types[index]
 		var activation_exists := false
 		for recorded in last_special_activations:
@@ -631,34 +681,67 @@ func _expand_special_effects(clear_lookup: Dictionary, rainbow_kind: int) -> voi
 					_add_clear_cell(clear_lookup, queue, targets[target_number])
 
 
-func _add_clear_cell(clear_lookup: Dictionary, queue: Array[int], index: int) -> void:
+func _add_clear_cell(clear_lookup: Dictionary, queue, index: int) -> void:
 	if not is_cell_active(index):
 		return
 	if not clear_lookup.has(index):
 		clear_lookup[index] = true
-	if special_types[index] > SPECIAL_NONE and not queue.has(index):
-		queue.append(index)
+	if special_types[index] > SPECIAL_NONE:
+		queue.enqueue(index, _special_activation_priority(special_types[index]))
 
 
-func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Array[int]) -> void:
+func _special_activation_priority(special_type: int) -> int:
+	match special_type:
+		SPECIAL_ROCKET_H, SPECIAL_ROCKET_V:
+			return 0
+		SPECIAL_BOMB:
+			return 1
+		SPECIAL_RAINBOW:
+			return 2
+		SPECIAL_PROPELLER:
+			return 3
+		SPECIAL_ZEKA_GUARDIAN:
+			return 4
+		_:
+			return 100
+
+
+func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Array[int], cascade_index: int = 0) -> void:
 	if not last_special_activations.is_empty():
 		for key in clear_lookup.keys():
 			var effect_cell := int(key)
 			if is_cell_active(effect_cell) and not last_special_clear_cells.has(effect_cell):
 				last_special_clear_cells.append(effect_cell)
 	var chain_hits: Dictionary = {}
+	var crate_hits: Dictionary = {}
 	for index in matched_cells:
 		_hit_chain(index, chain_hits)
-		var row := int(index / WIDTH)
-		var col := index % WIDTH
-		if row > 0:
+		var matched_row := int(index / WIDTH)
+		var matched_col := index % WIDTH
+		if matched_row > 0:
 			_hit_chain(index - WIDTH, chain_hits)
-		if row < HEIGHT - 1:
+		if matched_row < HEIGHT - 1:
 			_hit_chain(index + WIDTH, chain_hits)
-		if col > 0:
+		if matched_col > 0:
 			_hit_chain(index - 1, chain_hits)
-		if col < WIDTH - 1:
+		if matched_col < WIDTH - 1:
 			_hit_chain(index + 1, chain_hits)
+		for neighbour in [index - WIDTH, index + WIDTH, index - 1, index + 1]:
+			if neighbour < 0 or neighbour >= cells.size():
+				continue
+			if (neighbour == index - WIDTH and matched_row == 0) or (neighbour == index + WIDTH and matched_row == HEIGHT - 1):
+				continue
+			if (neighbour == index - 1 and matched_col == 0) or (neighbour == index + 1 and matched_col == WIDTH - 1):
+				continue
+			if is_cell_active(neighbour) and crate_layers[neighbour] > 0 and not crate_hits.has(neighbour):
+				crate_hits[neighbour] = true
+	for crate_key in crate_hits.keys():
+		var crate_index := int(crate_key)
+		crate_layers[crate_index] -= 1
+		if crate_layers[crate_index] <= 0:
+			crate_layers[crate_index] = 0
+			crates_cleared += 1
+			clear_lookup[crate_index] = true
 
 	for key in clear_lookup.keys():
 		var index := int(key)
@@ -692,7 +775,7 @@ func _clear_cells_and_apply_gravity(clear_lookup: Dictionary, matched_cells: Arr
 		var index := int(key)
 		if is_cell_active(index):
 			if cells[index] >= 0:
-				last_cleared_gems.append({"cell": index, "kind": cells[index], "special": special_types[index]})
+				last_cleared_gems.append({"cell": index, "kind": cells[index], "special": special_types[index], "cascade": cascade_index})
 			cells[index] = -1
 			special_types[index] = SPECIAL_NONE
 

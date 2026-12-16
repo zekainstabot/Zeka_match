@@ -8,17 +8,22 @@ class GemPainter extends Control:
 	var special_type: int = 0
 	var chain_layer: int = 0
 	var ice_layer: int = 0
+	var crate_layer: int = 0
 
-	func set_visual(kind: int, color: Color, visible_gem: bool, special: int = 0, chain: int = 0, ice: int = 0) -> void:
+	func set_visual(kind: int, color: Color, visible_gem: bool, special: int = 0, chain: int = 0, ice: int = 0, crate: int = 0) -> void:
 		gem_kind = kind
 		gem_color = color
 		show_gem = visible_gem
 		special_type = special
 		chain_layer = maxi(0, chain)
 		ice_layer = maxi(0, ice)
+		crate_layer = maxi(0, crate)
 		queue_redraw()
 
 	func _draw() -> void:
+		if crate_layer > 0:
+			_draw_wooden_crate()
+			return
 		if not show_gem:
 			return
 		var center := size * 0.5
@@ -61,6 +66,22 @@ class GemPainter extends Control:
 		if chain_layer > 0:
 			_draw_chain_overlay(center, radius)
 
+	func _draw_wooden_crate() -> void:
+		var margin := size.x * 0.07
+		var rect := Rect2(Vector2(margin, margin), size - Vector2(margin * 2.0, margin * 2.0))
+		draw_rect(rect, Color("#874015"), true)
+		draw_rect(rect, Color("#f4b64c"), false, maxf(2.0, size.x * 0.045), true)
+		var inner := rect.grow(-size.x * 0.09)
+		draw_rect(inner, Color("#b96b2c"), true)
+		draw_rect(inner, Color("#6e3518"), false, maxf(1.5, size.x * 0.025), true)
+		var center := size * 0.5
+		var crown := PackedVector2Array([center + Vector2(-size.x * 0.19, -size.y * 0.10), center + Vector2(0, -size.y * 0.23), center + Vector2(size.x * 0.19, -size.y * 0.10), center + Vector2(size.x * 0.14, size.y * 0.12), center + Vector2(0, size.y * 0.20), center + Vector2(-size.x * 0.14, size.y * 0.12)])
+		draw_colored_polygon(crown, Color("#854017"))
+		draw_polyline(PackedVector2Array([crown[0], crown[1], crown[2], crown[3], crown[4], crown[5], crown[0]]), Color("#d58a43"), maxf(1.5, size.x * 0.025), true)
+		if crate_layer > 1:
+			draw_line(Vector2(size.x * 0.30, size.y * 0.22), Vector2(size.x * 0.42, size.y * 0.52), Color("#4d2819"), maxf(2.0, size.x * 0.035), true)
+			draw_line(Vector2(size.x * 0.42, size.y * 0.52), Vector2(size.x * 0.35, size.y * 0.75), Color("#4d2819"), maxf(2.0, size.x * 0.035), true)
+
 	func _draw_ice_overlay() -> void:
 		# Frost covers the whole tile, not just a tiny snowflake badge.
 		var inset := maxf(2.0, minf(size.x, size.y) * 0.045)
@@ -83,16 +104,20 @@ class GemPainter extends Control:
 		draw_line(glint + Vector2(0, -4), glint + Vector2(0, 4), Color.WHITE, 2.0, true)
 
 	func _draw_chain_overlay(center: Vector2, radius: float) -> void:
-		# Two interlocking metal links cross the locked gem.
+		# The chain runs diagonally from the tile's upper-right edge to its lower-left edge.
 		var link_radius := radius * 0.30
-		var left_center := center + Vector2(-link_radius * 0.62, 0)
-		var right_center := center + Vector2(link_radius * 0.62, 0)
+		var chain_axis := Vector2(-1.0, 1.0).normalized()
+		var link_offset := chain_axis * link_radius * 0.62
+		var upper_right_link := center - link_offset
+		var lower_left_link := center + link_offset
 		var line_width := maxf(3.0, radius * 0.17)
-		for link_center in [left_center, right_center]:
+		for link_center in [upper_right_link, lower_left_link]:
 			draw_arc(link_center, link_radius, 0.0, TAU, 32, Color("#26354d"), line_width + 2.0, true)
 			draw_arc(link_center, link_radius, 0.0, TAU, 32, Color("#e8f1ff"), line_width * 0.58, true)
-		draw_line(left_center + Vector2(link_radius * 0.55, 0), right_center - Vector2(link_radius * 0.55, 0), Color("#26354d"), line_width, true)
-		draw_line(left_center + Vector2(link_radius * 0.55, -1), right_center - Vector2(link_radius * 0.55, -1), Color("#e8f1ff"), line_width * 0.42, true)
+		var connector_start := upper_right_link + chain_axis * link_radius * 0.55
+		var connector_end := lower_left_link - chain_axis * link_radius * 0.55
+		draw_line(connector_start, connector_end, Color("#26354d"), line_width, true)
+		draw_line(connector_start + Vector2(0.8, -0.8), connector_end + Vector2(0.8, -0.8), Color("#e8f1ff"), line_width * 0.42, true)
 
 	func _draw_special_icon(center: Vector2, radius: float) -> void:
 		match special_type:
@@ -219,6 +244,6 @@ func _ready() -> void:
 	painter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	painter.z_index = 1
 
-func set_gem_visual(kind: int, color: Color, visible_gem: bool, special: int = 0, chain: int = 0, ice: int = 0) -> void:
+func set_gem_visual(kind: int, color: Color, visible_gem: bool, special: int = 0, chain: int = 0, ice: int = 0, crate: int = 0) -> void:
 	if is_instance_valid(painter):
-		painter.set_visual(kind, color, visible_gem, special, chain, ice)
+		painter.set_visual(kind, color, visible_gem, special, chain, ice, crate)
