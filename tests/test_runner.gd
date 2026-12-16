@@ -528,6 +528,19 @@ func _test_board_view() -> void:
 	_check(visible_count == 49, "all active square-board gems are marked visible")
 	_check(coloured_count == 49, "all board gems receive non-white colours")
 
+	# Rocket projectiles must stop at the first and last playable cells,
+	# not travel through inactive holes in shaped boards.
+	board.game.start_new_game(20, {"board_shape": "diamond"})
+	var horizontal_ends: Array[Vector2] = board._special_line_endpoints(3, true)
+	var vertical_ends: Array[Vector2] = board._special_line_endpoints(21, false)
+	_check(horizontal_ends.size() == 2, "horizontal rocket finds both active ends on a shaped board")
+	if horizontal_ends.size() == 2:
+		_check(horizontal_ends[0].distance_to(board._special_cell_center(1)) < 0.1 and horizontal_ends[1].distance_to(board._special_cell_center(5)) < 0.1, "horizontal rocket endpoints skip inactive edge cells")
+	_check(vertical_ends.size() == 2, "vertical rocket finds both active ends on a shaped board")
+	if vertical_ends.size() == 2:
+		_check(vertical_ends[0].distance_to(board._special_cell_center(7)) < 0.1 and vertical_ends[1].distance_to(board._special_cell_center(35)) < 0.1, "vertical rocket endpoints skip inactive edge cells")
+	board.game.start_new_game(20, {"board_shape": "square"})
+
 	# A provenance movement or refill must animate even if the final tile
 	# happens to display the same colour/special state as before.
 	board._previous_cells = board.game.cells.duplicate()
