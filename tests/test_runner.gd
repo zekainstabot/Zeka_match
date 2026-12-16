@@ -609,6 +609,19 @@ func _test_board_view() -> void:
 		await process_frame
 	board._break_hidden_tiles.clear()
 
+	# A special's source/target pulses and impact blast must all finish
+	# before the break phase is allowed to begin.
+	board.game.last_special_activations = [
+		{"cell": 24, "type": GameState.SPECIAL_BOMB}
+	]
+	board.game.last_special_clear_cells = [24, 25, 31]
+	board._play_special_activation_effects()
+	_check(not board._special_effect_nodes.is_empty(), "special activation registers every live projectile, blast and flash")
+	await board._wait_for_special_effects()
+	_check(board._special_effect_nodes.is_empty(), "special effects fully finish before break animation can start")
+	board.game.last_special_activations.clear()
+	board.game.last_special_clear_cells.clear()
+
 	# A move's visual phases must be serialized: booster, clear, gravity, input.
 	var phase_order: Array[String] = []
 	var input_lock_samples: Array[bool] = []
