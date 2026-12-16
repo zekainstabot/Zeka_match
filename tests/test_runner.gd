@@ -756,7 +756,7 @@ func _test_board_view() -> void:
 		source_a_ghost_found = source_a_ghost_found or ghost.global_position.distance_to(chain_source_a_pos) < 1.0
 		source_b_ghost_found = source_b_ghost_found or ghost.global_position.distance_to(chain_source_b_pos) < 1.0
 	_check(source_a_ghost_found and source_b_ghost_found, "adjacent gravity movements preserve both original ghost sources")
-	_check(_gravity_start_delay_for_cell(chain_destination) - _gravity_start_delay_for_cell(chain_source_a) >= 0.079, "bottom-up gravity stagger gives lower rows time to settle")
+	_check(_gravity_start_delay_for_cell(chain_source_a) - _gravity_start_delay_for_cell(chain_destination) >= 0.079, "bottom-up gravity stagger gives lower rows time to settle")
 	while board._is_animating:
 		await process_frame
 	board.game.last_gravity_movements.clear()
