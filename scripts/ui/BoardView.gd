@@ -597,6 +597,13 @@ func _finish_board_animation() -> void:
 		tile.disabled = not game.is_cell_active(i) or game.cells[i] < 0
 
 
+func _wait_for_special_effects() -> void:
+	# Special projectiles, impact blasts and source/target pulses share one
+	# lifecycle list. Do not start gem shattering or gravity while any are live.
+	while not _special_effect_nodes.is_empty():
+		await get_tree().process_frame
+
+
 func _run_resolution_sequence(swap_pair: Array[int] = []) -> void:
 	# Keep input locked for the full turn. Each cascade is now resolved only
 	# after the previous wave's clear and gravity animations have completed.
@@ -606,7 +613,7 @@ func _run_resolution_sequence(swap_pair: Array[int] = []) -> void:
 		resolution_phase_changed.emit("special_effects")
 		_play_special_activation_effects()
 		if not game.last_special_activations.is_empty():
-			await get_tree().create_timer(0.58).timeout
+			await _wait_for_special_effects()
 
 		resolution_phase_changed.emit("clear_effects")
 		await _play_match_break_effects()
@@ -1054,6 +1061,7 @@ func _add_special_flash(at: Vector2, dimensions: Vector2, flash_color: Color, is
 	pulse.position = at + dimensions * 0.5
 	pulse.z_index = 24
 	grid.add_child(pulse)
+	_special_effect_nodes.append(pulse)
 	var ring_count := 3 if is_source else 1
 	for ring_index in range(ring_count):
 		var ring := Line2D.new()
@@ -1072,4 +1080,4 @@ func _add_special_flash(at: Vector2, dimensions: Vector2, flash_color: Color, is
 	tween.set_parallel(true)
 	tween.tween_property(pulse, "scale", Vector2(2.15, 2.15) if is_source else Vector2(1.65, 1.65), 0.36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.tween_property(pulse, "modulate:a", 0.0, 0.36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tween.chain().tween_callback(pulse.queue_free)
+	tween.chain().tween_callback(_release_special_effect.bind(pulse))
