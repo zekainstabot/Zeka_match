@@ -872,17 +872,27 @@ func _spawn_special_projectile(start: Vector2, finish: Vector2, effect_color: Co
 	halo.polygon = halo_points
 	halo.color = Color(effect_color.r, effect_color.g, effect_color.b, 0.28)
 	projectile.add_child(halo)
-	var icon := Label.new()
-	icon.text = glyph
-	icon.position = Vector2(-25.0, -27.0)
-	icon.size = Vector2(50.0, 54.0)
-	icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	icon.add_theme_font_size_override("font_size", 39)
-	icon.add_theme_color_override("font_color", Color.WHITE)
-	icon.add_theme_color_override("font_outline_color", effect_color.darkened(0.45))
-	icon.add_theme_constant_override("outline_size", 6)
-	projectile.add_child(icon)
+	# Draw the moving arrow as geometry centred on the projectile origin.
+	# Font glyphs have platform-dependent bearings and baselines, which made
+	# the arrow appear detached from its trail on some Android devices.
+	var arrow_points := PackedVector2Array([
+		Vector2(-13.0, -8.0), Vector2(1.0, -8.0),
+		Vector2(1.0, -16.0), Vector2(17.0, 0.0),
+		Vector2(1.0, 16.0), Vector2(1.0, 8.0),
+		Vector2(-13.0, 8.0)
+	])
+	var arrow := Polygon2D.new()
+	arrow.polygon = arrow_points
+	arrow.color = Color.WHITE
+	projectile.add_child(arrow)
+	var arrow_outline := Line2D.new()
+	var closed_arrow := arrow_points.duplicate()
+	closed_arrow.append(arrow_points[0])
+	arrow_outline.points = closed_arrow
+	arrow_outline.width = 2.4
+	arrow_outline.default_color = effect_color.darkened(0.48)
+	arrow_outline.joint_mode = Line2D.LINE_JOINT_ROUND
+	projectile.add_child(arrow_outline)
 	_special_effect_nodes.append(projectile)
 	_special_effect_spawn_count += 1
 
