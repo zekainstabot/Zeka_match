@@ -659,6 +659,7 @@ func _test_board_view() -> void:
 	_check(changed_tile.painter.show_gem, "falling gem retains its visual while the ghost animates")
 	_check(is_equal_approx(changed_tile.modulate.a, 0.0), "destination placeholder stays hidden while the falling ghost is visible")
 	_check(falling_ghost != null and is_equal_approx(falling_ghost.modulate.a, 1.0), "falling ghost stays fully opaque; no blink fade")
+	_check(board._gravity_start_delay_for_cell(6 * GameState.WIDTH + 2) < board._gravity_start_delay_for_cell(1 * GameState.WIDTH + 2), "lower gems begin falling before upper gems to close bottom gaps first")
 	_check(steady_tile.position == steady_position, "unaffected gem never moves during refill")
 	_check(is_equal_approx(steady_tile.modulate.a, 1.0), "unaffected gem stays fully opaque during refill")
 	await create_timer(0.85).timeout
