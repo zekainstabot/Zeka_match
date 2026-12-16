@@ -563,6 +563,15 @@ func _test_board_view() -> void:
 		GameState.SPECIAL_RAINBOW, GameState.SPECIAL_BOMB,
 		GameState.SPECIAL_PROPELLER, GameState.SPECIAL_ZEKA_GUARDIAN
 	]
+	# Projectile direction markers use centred polygon geometry, not font glyphs.
+	var arrow_probe := board._spawn_special_projectile(Vector2(100, 100), Vector2(180, 100), Color("#ff765f"), "➤", 0.08)
+	var arrow_geometry_found := false
+	for child in arrow_probe.get_children():
+		if child is Polygon2D and child.polygon.size() == 7:
+			arrow_geometry_found = true
+	_check(arrow_geometry_found, "special projectile arrow is centred geometry attached to its moving core")
+	await create_timer(0.18).timeout
+
 	for special_type in special_animation_types:
 		board.game.last_special_activations.clear()
 		board.game.last_special_activations.append({"cell": 24, "type": special_type, "target": 31})
