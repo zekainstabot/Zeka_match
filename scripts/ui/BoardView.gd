@@ -507,8 +507,7 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 		for i in range(tile_buttons.size()):
 			if not game.is_cell_active(i) or game.cells[i] < 0:
 				continue
-			var should_move: bool = _gravity_source_by_destination.has(i) or _spawned_cell_lookup.has(i)
-			if not _animate_all_tiles and not should_move:
+			if not _tile_needs_movement_animation(i):
 				continue
 			var destination_tile: Button = tile_buttons[i]
 			var ghost := GemTile.new()
@@ -557,6 +556,21 @@ func _refresh_board(animated: bool = false, swap_pair: Array[int] = []) -> void:
 			tween.kill()
 			_finish_board_animation()
 
+
+
+func _tile_needs_movement_animation(index: int) -> bool:
+	if index < 0 or index >= tile_buttons.size():
+		return false
+	if _animate_all_tiles or _gravity_source_by_destination.has(index) or _spawned_cell_lookup.has(index):
+		return true
+	return (
+		_previous_cells.size() == tile_buttons.size()
+		and _previous_specials.size() == tile_buttons.size()
+		and (
+			_previous_cells[index] != game.cells[index]
+			or _previous_specials[index] != game.special_types[index]
+		)
+	)
 
 
 func _clear_gravity_ghosts() -> void:

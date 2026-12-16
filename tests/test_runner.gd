@@ -528,6 +528,17 @@ func _test_board_view() -> void:
 	_check(visible_count == 49, "all active square-board gems are marked visible")
 	_check(coloured_count == 49, "all board gems receive non-white colours")
 
+	# A provenance movement or refill must animate even if the final tile
+	# happens to display the same colour/special state as before.
+	board._previous_cells = board.game.cells.duplicate()
+	board._previous_specials = board.game.special_types.duplicate()
+	board._gravity_source_by_destination[0] = 1
+	_check(board._tile_needs_movement_animation(0), "a provenance-tracked gem animates even when its displayed colour is unchanged")
+	board._gravity_source_by_destination.clear()
+	board._spawned_cell_lookup[0] = true
+	_check(board._tile_needs_movement_animation(0), "a newly spawned gem animates even when its displayed colour is unchanged")
+	board._spawned_cell_lookup.clear()
+
 	# Every special type must create a visible animated projectile or blast,
 	# and its transform must change while the effect is playing.
 	var special_animation_types: Array[int] = [
